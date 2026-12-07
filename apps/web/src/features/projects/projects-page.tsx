@@ -10,6 +10,8 @@ import { RelativeTime } from '@/components/data/relative-time';
 import { Page, PageActions, PageHeader, PageTitle } from '@/components/page';
 import { CountBadge } from '@/components/panel';
 import { EmptyState } from '@/components/states';
+import { Button } from '@/components/ui/button';
+import { usePermission } from '@/features/auth/use-permission';
 import type { ProjectSummaryDto } from '@/lib/api/generated/api';
 import type { TimeWindow } from '@/lib/api/scope';
 import { formatDuration } from '@/lib/format';
@@ -18,6 +20,7 @@ import { useTimeWindow } from '@/lib/scope-hooks';
 import { windowPhrase } from '@/lib/time-window';
 import { cn } from '@/lib/utils';
 import { useSuspenseQuery } from '@tanstack/react-query';
+import { Settings2Icon } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { CreateProjectDialog } from './create-project-dialog';
@@ -69,6 +72,7 @@ function ProjectCard({
   active: boolean;
   timeWindow: TimeWindow;
 }) {
+  const manage = usePermission('projects.manage');
   const [value, unit] = formatDuration(project.avgDurationMs).split(' ');
   const series = useMemo(
     () => requestSeries(project.activity),
@@ -81,7 +85,7 @@ function ProjectCard({
       <div className="flex flex-col gap-5 p-5">
         <div className="flex items-center gap-3">
           <ProjectAvatar name={project.name} />
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <h2 className="truncate text-xl font-bold tracking-tight">
               <Link
                 to={paths.project(project.slug)}
@@ -94,6 +98,22 @@ function ProjectCard({
               {project.description ?? project.slug}
             </p>
           </div>
+          {manage ? (
+            <Button
+              asChild
+              variant="ghost"
+              size="icon-sm"
+              className="relative z-10 shrink-0"
+            >
+              <Link
+                to={paths.settings(project.slug)}
+                aria-label={`Manage ${project.name}`}
+                title="Rename or delete project"
+              >
+                <Settings2Icon />
+              </Link>
+            </Button>
+          ) : null}
         </div>
         <div className="flex items-center gap-2 font-mono text-xs text-muted-foreground">
           <DotPill tone={active ? 'ok' : 'neutral'} className="font-sans">
@@ -145,6 +165,7 @@ function ProjectCard({
 }
 
 export function ProjectsPage() {
+  const manage = usePermission('projects.manage');
   const timeWindow = useTimeWindow();
   // When the data was fetched: the reference for "active".
   const { data, dataUpdatedAt: now } = useSuspenseQuery(
@@ -167,7 +188,7 @@ export function ProjectsPage() {
         <PageTitle subtitle="One project per environment or product, each with its own applications.">
           My projects <CountBadge>{data.items.length}</CountBadge>
         </PageTitle>
-        {data.items.length > 0 ? (
+        {manage && data.items.length > 0 ? (
           <PageActions>
             {data.items.length > 1 ? (
               <ReorderProjectsDialog projects={data.items} />
@@ -179,15 +200,18 @@ export function ProjectsPage() {
 
       {data.items.length === 0 ? (
         <EmptyState
-          title="Create your first project"
+          title={manage ? 'Create your first project' : 'No projects yet'}
           action={
-            <CreateProjectDialog>Create your first project</CreateProjectDialog>
+            manage ? (
+              <CreateProjectDialog>
+                Create your first project
+              </CreateProjectDialog>
+            ) : undefined
           }
           className="py-16"
         >
-          A project groups the applications of one product. Create one, add an
-          application to it and point the application's agent at this collector
-          with the API key it gets.
+          Projects group applications and their telemetry. Ask an administrator
+          to add a project if you need one.
         </EmptyState>
       ) : (
         <>

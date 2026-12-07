@@ -25,16 +25,6 @@ export function readCookie(
 export const sessionToken = (request: Request): string | undefined =>
   readCookie(request.headers.cookie, SESSION_COOKIE);
 
-/**
- * `Secure` only over HTTPS, so plain-http setups (localhost, a LAN box) still work. Behind
- * a TLS-terminating proxy that sets `X-Forwarded-Proto`, the cookie is marked secure too.
- */
-function isHttps(request: Request): boolean {
-  const forwarded = request.headers['x-forwarded-proto'];
-  const proto = Array.isArray(forwarded) ? forwarded[0] : forwarded;
-  return request.secure || proto?.split(',')[0]?.trim() === 'https';
-}
-
 /** `Set-Cookie` value: HttpOnly so scripts never see it, SameSite=Lax against CSRF. */
 export function serializeSessionCookie(
   token: string,
@@ -61,7 +51,7 @@ export function setSessionCookie(
     serializeSessionCookie(
       session.token,
       session.maxAgeSeconds,
-      isHttps(request),
+      request.secure,
     ),
   );
 }
@@ -69,6 +59,6 @@ export function setSessionCookie(
 export function clearSessionCookie(request: Request, response: Response): void {
   response.setHeader(
     'Set-Cookie',
-    serializeSessionCookie('', 0, isHttps(request)),
+    serializeSessionCookie('', 0, request.secure),
   );
 }

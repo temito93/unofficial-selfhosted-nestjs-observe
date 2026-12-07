@@ -1,13 +1,15 @@
 import { api } from '@/lib/api/client';
+import type { ChangePasswordDto, LoginDto } from '@/lib/api/generated/api';
 import { mutationOptions, queryOptions } from '@tanstack/react-query';
 
-/** Whether the collector asks for a password, and whether this browser is signed in. */
+/** Current internal console user, permissions and bootstrap state. */
 export const sessionQueryOptions = () =>
   queryOptions({
     queryKey: ['auth', 'session'],
     queryFn: ({ signal }) => api.auth.getSession({ signal }),
-    // The 401 handler in router.tsx marks it signed out when a session ends.
-    staleTime: Infinity,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchInterval: 60_000,
   });
 
 /** Session lifetime, set in Collector settings. */
@@ -19,7 +21,7 @@ export const authSettingsQueryOptions = () =>
 
 export const loginMutation = () =>
   mutationOptions({
-    mutationFn: (password: string) => api.auth.login({ password }),
+    mutationFn: (credentials: LoginDto) => api.auth.login(credentials),
   });
 
 export const logoutMutation = () =>
@@ -36,4 +38,10 @@ export const updateAuthSettingsMutation = () =>
 export const signOutEverywhereMutation = () =>
   mutationOptions({
     mutationFn: () => api.auth.signOutEverywhere(),
+  });
+
+export const changePasswordMutation = () =>
+  mutationOptions({
+    gcTime: 0,
+    mutationFn: (data: ChangePasswordDto) => api.auth.changeOwnPassword(data),
   });

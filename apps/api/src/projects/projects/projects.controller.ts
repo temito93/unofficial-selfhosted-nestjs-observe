@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiConflictResponse,
   ApiCreatedResponse,
   ApiNoContentResponse,
   ApiNotFoundResponse,
@@ -20,6 +21,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { RequirePermission } from '../../auth/http/permission.decorator.js';
 import { decodeTextCursor, type Page } from '../../telemetry/common/cursor.js';
 import { DEFAULT_PAGE_SIZE } from '../../telemetry/common/query.dto.js';
 import { resolveWindow } from '../../telemetry/common/time-window.js';
@@ -46,6 +48,7 @@ function positionCursor(raw: string | undefined) {
 
 /** `:project` is the project id or slug. */
 @ApiTags('projects')
+@RequirePermission('telemetry.read')
 @Controller('projects')
 export class ProjectsController {
   constructor(
@@ -67,6 +70,7 @@ export class ProjectsController {
     });
   }
 
+  @RequirePermission('projects.manage')
   @Put('order')
   @HttpCode(204)
   @ApiOperation({
@@ -89,6 +93,7 @@ export class ProjectsController {
     return this.projects.get(project);
   }
 
+  @RequirePermission('projects.manage')
   @Post()
   @ApiOperation({
     operationId: 'createProject',
@@ -99,6 +104,7 @@ export class ProjectsController {
     return this.projects.create(body);
   }
 
+  @RequirePermission('projects.manage')
   @Patch(':project')
   @ApiOperation({
     operationId: 'updateProject',
@@ -114,14 +120,17 @@ export class ProjectsController {
     return this.projects.update(project, body);
   }
 
+  @RequirePermission('projects.manage')
   @Delete(':project')
   @HttpCode(204)
   @ApiOperation({
     operationId: 'deleteProject',
-    summary:
-      'Delete a project with its applications and API keys; telemetry is purged in the background',
+    summary: 'Delete an empty project with its applications and API keys',
   })
   @ApiNoContentResponse()
+  @ApiConflictResponse({
+    description: 'PROJECT_NOT_EMPTY: stored telemetry prevents deletion',
+  })
   @ApiNotFoundResponse()
   delete(@Param('project') project: string): Promise<void> {
     return this.projects.delete(project);

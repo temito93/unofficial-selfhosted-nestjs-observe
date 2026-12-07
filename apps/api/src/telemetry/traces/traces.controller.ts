@@ -12,6 +12,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { RequirePermission } from '../../auth/http/permission.decorator.js';
 import { ScopeQueryDto } from '../common/query.dto.js';
 import { ScopeResolver } from '../common/scope.js';
 import { JobsRepository } from '../jobs/jobs.repository.js';
@@ -20,6 +21,7 @@ import { RequestsRepository } from '../requests/requests.repository.js';
 import { TraceDetailDto } from './traces.dto.js';
 
 @ApiTags('traces')
+@RequirePermission('telemetry.read')
 @Controller('traces')
 export class TracesController {
   constructor(

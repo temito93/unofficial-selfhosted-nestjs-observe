@@ -1,18 +1,19 @@
 import { Module } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
-import type { Env } from '../config/env.js';
+import { RateLimitingModule } from '../rate-limiting/rate-limiting.module.js';
+import { UsersModule } from '../users/users.module.js';
 import { Auth } from './application/auth.service.js';
-import { AUTH_PASSWORD, AuthSettingsRepository } from './application/ports.js';
+import {
+  AuthSettingsRepository,
+  SessionsRepository,
+} from './application/ports.js';
 import { AuthController } from './http/auth.controller.js';
 import { SessionAuthGuard } from './http/session-auth.guard.js';
 import { PostgresAuthSettingsRepository } from './infrastructure/postgres-auth-settings.repository.js';
+import { PostgresSessionsRepository } from './infrastructure/postgres-sessions.repository.js';
 
-/**
- * Password sign-in (ADR 0010): AUTH_PASSWORD in the env, stateless signed session cookies,
- * and a global guard over every route not marked `@Public()`. Off when it is unset.
- */
 @Module({
+  imports: [RateLimitingModule, UsersModule],
   controllers: [AuthController],
   providers: [
     Auth,
@@ -20,12 +21,7 @@ import { PostgresAuthSettingsRepository } from './infrastructure/postgres-auth-s
       provide: AuthSettingsRepository,
       useClass: PostgresAuthSettingsRepository,
     },
-    {
-      provide: AUTH_PASSWORD,
-      inject: [ConfigService],
-      useFactory: (config: ConfigService<Env, true>) =>
-        config.get('AUTH_PASSWORD', { infer: true }),
-    },
+    { provide: SessionsRepository, useClass: PostgresSessionsRepository },
     { provide: APP_GUARD, useClass: SessionAuthGuard },
   ],
 })

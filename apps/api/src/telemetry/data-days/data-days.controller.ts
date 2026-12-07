@@ -6,6 +6,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { RequirePermission } from '../../auth/http/permission.decorator.js';
 import type { Env } from '../../config/env.js';
 import { ScopeResolver } from '../common/scope.js';
 import { DataDaysDto, DataDaysQueryDto } from './data-days.dto.js';
@@ -15,6 +16,7 @@ const DAY_MS = 86_400_000;
 
 /** Days with telemetry, for the date picker of custom ranges. */
 @ApiTags('projects')
+@RequirePermission('telemetry.read')
 @Controller()
 export class DataDaysController {
   private readonly retentionDays: number;

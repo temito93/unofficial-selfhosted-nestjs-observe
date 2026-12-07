@@ -71,7 +71,7 @@ export class ProjectsService {
     return project;
   }
 
-  /** Deletes the project at once; its telemetry is purged in the background. */
+  /** Deletes only an empty project; evicts its keys and retains background purge safety. */
   async delete(ref: string): Promise<void> {
     const { id } = await this.get(ref);
     const deleted = await this.projects.delete(id);

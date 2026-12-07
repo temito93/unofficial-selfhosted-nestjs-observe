@@ -1,3 +1,4 @@
+import { UnprocessableEntityException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { asTags, asWireError, decodeTrace } from './trace-decoder.js';
 
@@ -70,5 +71,22 @@ describe('asTags and asWireError', () => {
     expect(asTags(null)).toEqual({});
     expect(asWireError({ message: 'x' })).toEqual({ message: 'x' });
     expect(asWireError([])).toBeNull();
+  });
+});
+
+describe('historical trace resource limits', () => {
+  it('rejects a pathological stored tree explicitly instead of overflowing the stack', () => {
+    let root: Record<string, unknown> = { c: 'test', m: 'leaf' };
+    for (let i = 0; i < 2500; i++) root = { c: 'test', m: 'call', ch: [root] };
+    expect(() => decodeTrace([root])).toThrow(UnprocessableEntityException);
+  });
+
+  it('preserves supported nested traces', () => {
+    let root: Record<string, unknown> = { c: 'test', m: 'leaf' };
+    for (let i = 0; i < 20; i++) root = { c: 'test', m: 'call', ch: [root] };
+    const result = decodeTrace([root]);
+    let span = result[0];
+    for (let i = 0; i < 20; i++) span = span.children[0];
+    expect(span.methodName).toBe('leaf');
   });
 });

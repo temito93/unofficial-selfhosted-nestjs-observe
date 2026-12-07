@@ -26,7 +26,11 @@ class DatabaseLifecycle implements OnModuleInit, OnApplicationShutdown {
 
   async onModuleInit(): Promise<void> {
     if (this.config.get('DATABASE_MIGRATE_ON_START', { infer: true })) {
-      await migrateToLatest(this.db, this.logger);
+      await migrateToLatest(
+        this.db,
+        this.logger,
+        this.config.get('DATABASE_SCHEMA', { infer: true }),
+      );
     }
   }
 

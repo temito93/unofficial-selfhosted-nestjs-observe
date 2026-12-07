@@ -95,7 +95,7 @@
             }
           }
         },
-        "summary": "Whether sign-in is required, and whether this request is signed in",
+        "summary": "Current console user and bootstrap state",
         "tags": [
           "auth"
         ]
@@ -103,7 +103,6 @@
     },
     "/api/auth/login": {
       "post": {
-        "description": "Sets the HttpOnly session cookie. After 10 wrong passwords in 15 minutes from one address, sign-in is refused (429) until the window ends.",
         "operationId": "login",
         "parameters": [],
         "requestBody": {
@@ -121,16 +120,13 @@
             "description": ""
           },
           "401": {
-            "description": "Wrong password"
-          },
-          "409": {
-            "description": "AUTH_PASSWORD is not set"
+            "description": "Invalid email or password"
           },
           "429": {
             "description": "Too many failed sign-ins"
           }
         },
-        "summary": "Sign in with the collector password",
+        "summary": "Sign in with an individual account",
         "tags": [
           "auth"
         ]
@@ -145,7 +141,7 @@
             "description": ""
           }
         },
-        "summary": "Sign out this browser",
+        "summary": "Revoke this browser session",
         "tags": [
           "auth"
         ]
@@ -167,13 +163,12 @@
             }
           }
         },
-        "summary": "Session lifetime",
+        "summary": "Global session lifetime",
         "tags": [
           "auth"
         ]
       },
       "patch": {
-        "description": "Applies to existing sessions too: a shorter lifetime signs out the older ones. The browser cookie's own expiry is set at sign-in, so a longer lifetime counts from the next one.",
         "operationId": "updateAuthSettings",
         "parameters": [],
         "requestBody": {
@@ -198,7 +193,7 @@
             }
           }
         },
-        "summary": "Change the session lifetime",
+        "summary": "Change the global session lifetime",
         "tags": [
           "auth"
         ]
@@ -206,20 +201,233 @@
     },
     "/api/auth/sessions/revoke": {
       "post": {
-        "description": "Rotates the signing secret, which ends every session, and signs this browser in again.",
         "operationId": "signOutEverywhere",
         "parameters": [],
         "responses": {
           "204": {
             "description": ""
-          },
-          "409": {
-            "description": "AUTH_PASSWORD is not set"
           }
         },
-        "summary": "Sign out every other browser",
+        "summary": "Revoke your other browser sessions",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/auth/password": {
+      "post": {
+        "operationId": "changeOwnPassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Change your password and revoke other sessions",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/admin/users": {
+      "get": {
+        "operationId": "listConsoleUsers",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Page size (default 50, max 500).",
+            "schema": {
+              "minimum": 1,
+              "maximum": 500,
+              "default": 50,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque cursor: pass `nextCursor` from the previous page.",
+            "schema": {
+              "maxLength": 512,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsoleUserPageDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List internal console users",
+        "tags": [
+          "console-users"
+        ]
+      },
+      "post": {
+        "operationId": "createConsoleUser",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateConsoleUserDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedConsoleUserDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Create a user and email their temporary password",
+        "tags": [
+          "console-users"
+        ]
+      }
+    },
+    "/api/admin/users/audit": {
+      "get": {
+        "operationId": "listConsoleUserAudit",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Page size (default 50, max 500).",
+            "schema": {
+              "minimum": 1,
+              "maximum": 500,
+              "default": 50,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque cursor: pass `nextCursor` from the previous page.",
+            "schema": {
+              "maxLength": 512,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserAuditPageDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "User security management history",
+        "tags": [
+          "console-users"
+        ]
+      }
+    },
+    "/api/admin/users/{userId}": {
+      "patch": {
+        "operationId": "updateConsoleUser",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateConsoleUserDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsoleUserDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Change a user role or active status",
+        "tags": [
+          "console-users"
+        ]
+      }
+    },
+    "/api/admin/users/{userId}/reset-password": {
+      "post": {
+        "operationId": "resetConsoleUserPassword",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedConsoleUserDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Revoke sessions and email a temporary password",
+        "tags": [
+          "console-users"
         ]
       }
     },
@@ -449,9 +657,12 @@
           },
           "404": {
             "description": ""
+          },
+          "409": {
+            "description": "PROJECT_NOT_EMPTY: stored telemetry prevents deletion"
           }
         },
-        "summary": "Delete a project with its applications and API keys; telemetry is purged in the background",
+        "summary": "Delete an empty project with its applications and API keys",
         "tags": [
           "projects"
         ]
@@ -3704,10 +3915,9 @@
         ]
       }
     },
-    "/api/updates": {
+    "/api/weekly-email": {
       "get": {
-        "description": "The API looks up the latest GitHub release every 6 hours while the check is on; this route only reads the stored result.",
-        "operationId": "getUpdateStatus",
+        "operationId": "getWeeklyEmailSettings",
         "parameters": [],
         "responses": {
           "200": {
@@ -3715,29 +3925,26 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UpdateStatusDto"
+                  "$ref": "#/components/schemas/WeeklyEmailSettingsDto"
                 }
               }
             }
           }
         },
-        "summary": "Running version, the latest release found on GitHub and whether the check is on",
+        "summary": "Weekly report recipients and safe deployment readiness",
         "tags": [
-          "updates"
+          "weekly-email"
         ]
-      }
-    },
-    "/api/updates/settings": {
+      },
       "patch": {
-        "description": "Turning it on looks up the latest release right away when the last check is 6 hours old.",
-        "operationId": "updateUpdateSettings",
+        "operationId": "updateWeeklyEmailSettings",
         "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateSettingsDto"
+                "$ref": "#/components/schemas/UpdateWeeklyEmailSettingsDto"
               }
             }
           }
@@ -3748,25 +3955,21 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UpdateStatusDto"
+                  "$ref": "#/components/schemas/WeeklyEmailSettingsDto"
                 }
               }
             }
-          },
-          "409": {
-            "description": "UPDATE_CHECK=false"
           }
         },
-        "summary": "Turn the update check on or off",
+        "summary": "Set the global weekly email recipient list; empty means off",
         "tags": [
-          "updates"
+          "weekly-email"
         ]
       }
     },
-    "/api/updates/check": {
-      "post": {
-        "description": "A failed lookup is not an error of this route: it is reported in `error`.",
-        "operationId": "checkForUpdates",
+    "/api/weekly-email/preview": {
+      "get": {
+        "operationId": "getWeeklyEmailPreview",
         "parameters": [],
         "responses": {
           "200": {
@@ -3774,18 +3977,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UpdateStatusDto"
+                  "$ref": "#/components/schemas/WeeklyEmailPreviewDto"
                 }
               }
             }
-          },
-          "409": {
-            "description": "UPDATE_CHECK=false, or the check is turned off"
           }
         },
-        "summary": "Look up the latest release now",
+        "summary": "Render the last complete local week without sending any email",
         "tags": [
-          "updates"
+          "weekly-email"
         ]
       }
     }
@@ -3877,33 +4077,120 @@
           "enabled"
         ]
       },
-      "AuthStatusDto": {
+      "ConsolePermission": {
+        "type": "string",
+        "enum": [
+          "telemetry.read",
+          "projects.manage",
+          "keys.manage",
+          "collector.manage",
+          "users.manage",
+          "self"
+        ]
+      },
+      "ConsoleUserRole": {
+        "type": "string",
+        "enum": [
+          "superadmin",
+          "admin",
+          "viewer"
+        ]
+      },
+      "ConsoleUserDto": {
         "type": "object",
         "properties": {
-          "enabled": {
-            "type": "boolean",
-            "description": "AUTH_PASSWORD is set: the dashboard and the query API need a session."
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ConsoleUserRole"
+              }
+            ]
           },
-          "authenticated": {
-            "type": "boolean",
-            "description": "The request carries a valid session (always true when authentication is off)."
+          "id": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "mustChangePassword": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
           }
         },
         "required": [
+          "role",
+          "id",
+          "email",
+          "displayName",
+          "isActive",
+          "mustChangePassword",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "AuthStatusDto": {
+        "type": "object",
+        "properties": {
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConsolePermission"
+            }
+          },
+          "user": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ConsoleUserDto"
+              }
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "authenticated": {
+            "type": "boolean"
+          },
+          "setupRequired": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "permissions",
+          "user",
           "enabled",
-          "authenticated"
+          "authenticated",
+          "setupRequired"
         ]
       },
       "LoginDto": {
         "type": "object",
         "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email"
+          },
           "password": {
             "type": "string",
-            "description": "The collector's AUTH_PASSWORD.",
+            "minLength": 1,
             "maxLength": 1024
           }
         },
         "required": [
+          "email",
           "password"
         ]
       },
@@ -3911,12 +4198,10 @@
         "type": "object",
         "properties": {
           "enabled": {
-            "type": "boolean",
-            "description": "AUTH_PASSWORD is set; when off, the lifetime is kept but unused."
+            "type": "boolean"
           },
           "sessionDays": {
-            "type": "number",
-            "description": "Days a session lasts after signing in."
+            "type": "number"
           }
         },
         "required": [
@@ -3929,7 +4214,6 @@
         "properties": {
           "sessionDays": {
             "type": "number",
-            "description": "Days a session lasts after signing in. Shortening it also ends older sessions.",
             "minimum": 1,
             "maximum": 365
           }
@@ -3937,6 +4221,150 @@
         "required": [
           "sessionDays"
         ]
+      },
+      "ChangePasswordDto": {
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "newPassword": {
+            "type": "string",
+            "minLength": 12,
+            "maxLength": 1024
+          }
+        },
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ]
+      },
+      "ConsoleUserPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConsoleUserDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "UserAuditEventDto": {
+        "type": "object",
+        "properties": {
+          "actorId": {
+            "type": "string",
+            "nullable": true
+          },
+          "targetUserId": {
+            "type": "string",
+            "nullable": true
+          },
+          "id": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "actorId",
+          "targetUserId",
+          "id",
+          "action",
+          "createdAt"
+        ]
+      },
+      "UserAuditPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserAuditEventDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "CreateConsoleUserDto": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ConsoleUserRole"
+              }
+            ]
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email"
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "role",
+          "email",
+          "displayName"
+        ]
+      },
+      "CreatedConsoleUserDto": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/ConsoleUserDto"
+          },
+          "message": {
+            "type": "string",
+            "description": "The temporary credential is sent only to the user’s email, never returned."
+          }
+        },
+        "required": [
+          "user",
+          "message"
+        ]
+      },
+      "UpdateConsoleUserDto": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ConsoleUserRole"
+              }
+            ]
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        }
       },
       "TimeRange": {
         "type": "string",
@@ -7627,79 +8055,90 @@
           "applicationIds"
         ]
       },
-      "UpdateStatusDto": {
-        "type": "object",
-        "properties": {
-          "latestVersion": {
-            "type": "string",
-            "nullable": true,
-            "description": "Tag of the latest release found, e.g. `v1.1.0`; null before the first successful check."
-          },
-          "latestUrl": {
-            "type": "string",
-            "nullable": true,
-            "description": "Release page of `latestVersion`."
-          },
-          "latestPublishedAt": {
-            "type": "string",
-            "nullable": true,
-            "format": "date-time"
-          },
-          "checkedAt": {
-            "type": "string",
-            "nullable": true,
-            "description": "Last attempt, successful or not.",
-            "format": "date-time"
-          },
-          "error": {
-            "type": "string",
-            "nullable": true,
-            "description": "Why the last attempt failed; null when it succeeded."
-          },
-          "currentVersion": {
-            "type": "string",
-            "description": "Version of the running collector."
-          },
-          "enabled": {
-            "type": "boolean",
-            "description": "Whether the latest release is looked up every 6 hours: the switch and UPDATE_CHECK both on."
-          },
-          "disabledByEnv": {
-            "type": "boolean",
-            "description": "UPDATE_CHECK=false: never checks, and the switch can't turn it on."
-          },
-          "updateAvailable": {
-            "type": "boolean",
-            "description": "True when the check is on and `latestVersion` is newer than `currentVersion`."
-          },
-          "releasesUrl": {
-            "type": "string",
-            "description": "Every release of the collector."
-          }
-        },
-        "required": [
-          "latestVersion",
-          "latestUrl",
-          "latestPublishedAt",
-          "checkedAt",
-          "error",
-          "currentVersion",
-          "enabled",
-          "disabledByEnv",
-          "updateAvailable",
-          "releasesUrl"
+      "WeeklyEmailSmtpStatus": {
+        "type": "string",
+        "enum": [
+          "ready",
+          "not_configured",
+          "invalid"
         ]
       },
-      "UpdateSettingsDto": {
+      "WeeklyEmailSettingsDto": {
         "type": "object",
         "properties": {
-          "enabled": {
-            "type": "boolean",
-            "description": "Look up the latest release every 6 hours."
+          "recipients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "smtpStatus": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WeeklyEmailSmtpStatus"
+              }
+            ]
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string"
+          },
+          "workerEnabled": {
+            "type": "boolean"
+          },
+          "schedule": {
+            "type": "string"
           }
         },
         "required": [
-          "enabled"
+          "recipients",
+          "smtpStatus",
+          "updatedAt",
+          "timeZone",
+          "country",
+          "workerEnabled",
+          "schedule"
+        ]
+      },
+      "UpdateWeeklyEmailSettingsDto": {
+        "type": "object",
+        "properties": {
+          "recipients": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "email",
+              "maxLength": 254
+            }
+          }
+        },
+        "required": [
+          "recipients"
+        ]
+      },
+      "WeeklyEmailPreviewDto": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string"
+          },
+          "html": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "html",
+          "text"
         ]
       }
     }

@@ -3,6 +3,7 @@ import { toJson } from '../../database/batch-insert.js';
 import { KYSELY, type Db } from '../../database/database.types.js';
 import { ProfileWriter } from '../application/ports.js';
 import type { ProfileUpload } from '../domain/telemetry.js';
+import { lockApplicationForIngest } from './lock-application.js';
 import { UsageTally, upsertUsage } from './usage-tally.js';
 
 @Injectable()
@@ -22,6 +23,7 @@ export class PostgresProfileWriter extends ProfileWriter {
     const usage = new UsageTally();
     usage.add('profiles', [row]);
     await this.db.transaction().execute(async (trx) => {
+      await lockApplicationForIngest(trx, upload.applicationId);
       await trx.insertInto('profiles').values(row).execute();
       await upsertUsage(trx, usage.rowsOf(upload.applicationId));
     });

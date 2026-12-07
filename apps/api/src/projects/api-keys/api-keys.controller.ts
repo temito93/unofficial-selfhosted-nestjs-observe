@@ -17,6 +17,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { RequirePermission } from '../../auth/http/permission.decorator.js';
 import {
   decodeCursor,
   UUID_ID,
@@ -36,6 +37,7 @@ import { ApiKeysService } from './api-keys.service.js';
 
 /** `:project` is the project id or slug; `:keyId` is the key's `id` (UUID), not its `appKey`. */
 @ApiTags('api-keys')
+@RequirePermission('keys.manage')
 @Controller('projects/:project/keys')
 export class ApiKeysController {
   constructor(

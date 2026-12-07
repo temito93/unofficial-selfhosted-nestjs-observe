@@ -1,31 +1,41 @@
-import { IsInt, IsString, Max, MaxLength, Min } from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
+import {
+  IsEmail,
+  IsInt,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
+import { PERMISSIONS, type Permission } from '../../users/domain/user.js';
+import { ConsoleUserDto } from '../../users/http/users.dto.js';
 import { MAX_SESSION_DAYS, MIN_SESSION_DAYS } from '../domain/session.js';
-
 export class AuthStatusDto {
-  /** AUTH_PASSWORD is set: the dashboard and the query API need a session. */
   enabled: boolean;
-  /** The request carries a valid session (always true when authentication is off). */
   authenticated: boolean;
+  setupRequired: boolean;
+  @ApiProperty({
+    enum: PERMISSIONS,
+    enumName: 'ConsolePermission',
+    isArray: true,
+  })
+  permissions: Permission[];
+  @ApiProperty({ type: ConsoleUserDto, nullable: true })
+  user: ConsoleUserDto | null;
 }
-
 export class LoginDto {
-  /** The collector's AUTH_PASSWORD. */
-  @IsString()
-  @MaxLength(1024)
-  password: string;
+  @IsEmail() @MaxLength(254) email: string;
+  @IsString() @MinLength(1) @MaxLength(1024) password: string;
 }
-
+export class ChangePasswordDto {
+  @IsString() @MinLength(1) @MaxLength(1024) currentPassword: string;
+  @IsString() @MinLength(12) @MaxLength(1024) newPassword: string;
+}
 export class AuthSettingsDto {
-  /** AUTH_PASSWORD is set; when off, the lifetime is kept but unused. */
   enabled: boolean;
-  /** Days a session lasts after signing in. */
   sessionDays: number;
 }
-
 export class UpdateAuthSettingsDto {
-  /** Days a session lasts after signing in. Shortening it also ends older sessions. */
-  @IsInt()
-  @Min(MIN_SESSION_DAYS)
-  @Max(MAX_SESSION_DAYS)
-  sessionDays: number;
+  @IsInt() @Min(MIN_SESSION_DAYS) @Max(MAX_SESSION_DAYS) sessionDays: number;
 }

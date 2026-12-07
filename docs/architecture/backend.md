@@ -1,5 +1,7 @@
 # Backend architecture (`apps/api`)
 
+> Update checking was removed on 2026-12-07. References below describe the historical architecture; no release-check worker, HTTP routes or GitHub polling remain.
+
 This page is for a developer joining the project who wants a mental model of the API before reading
 its code. It explains how `apps/api` is put together and why. It summarizes the decisions recorded
 elsewhere and links to them instead of repeating them:
@@ -405,12 +407,11 @@ request. The reasoning is in [ADR 0009](../adr/0009-self-observe.md).
 
 ### Sign-in
 
-`auth/` adds an optional password (`AUTH_PASSWORD`). `SessionAuthGuard` is registered as a global
-`APP_GUARD`: with the password set, every route needs the `observe_session` cookie, except those
-marked `@Public()` (health, `GET /api/auth/session`, login, logout and the ingest controller, which
-keeps its API-key guard). The cookie is a stateless HMAC of its issue time, signed with a key derived
-from the password and a random secret in `auth_settings`. The same row holds the session length set in
-Collector settings. The reasoning is in [ADR 0010](../adr/0010-password-sign-in.md).
+`auth/` and `users/` provide individual internal users, database-backed opaque sessions, and explicit
+Superadmin/Admin/Viewer permissions. The global `SessionAuthGuard` denies unclassified routes. Every
+protected request reads current session/user state, so disable, reset and role changes apply across pods.
+Temporary-password users can only access their own security actions. Initial access is a manually applied,
+hash-only SQL bootstrap, never public registration. See [ADR 0010](../adr/0010-password-sign-in.md) and README.
 
 ### Logging
 

@@ -6,10 +6,12 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet';
+import { AccountLink } from '@/features/auth/account-link';
+import { SessionMonitor } from '@/features/auth/session-monitor';
 import { SignOutButton } from '@/features/auth/sign-out-button';
+import { usePermission } from '@/features/auth/use-permission';
 import { LiveProvider } from '@/features/live/live-provider';
 import { ThemeToggle } from '@/features/theme/theme-toggle';
-import { VersionLine } from '@/features/updates/version-line';
 import { API_URL } from '@/lib/api/client';
 import { paths } from '@/lib/paths';
 import { useStoreTimeWindow } from '@/lib/stored-window';
@@ -65,6 +67,8 @@ function RailLink({
  * toggle and, when the collector asks for a password, sign out.
  */
 function Rail() {
+  const manageProjects = usePermission('projects.manage');
+  const manageCollector = usePermission('collector.manage');
   const atProjects = useMatch('/projects/*') !== null;
   const atStorage = useMatch('/storage') !== null;
   const atSettings = useMatch('/settings') !== null;
@@ -80,18 +84,22 @@ function Rail() {
           icon={FoldersIcon}
           active={atProjects}
         />
-        <RailLink
-          to={paths.storage}
-          label="Storage"
-          icon={DatabaseIcon}
-          active={atStorage}
-        />
-        <RailLink
-          to={paths.instanceSettings}
-          label="Collector settings"
-          icon={SettingsIcon}
-          active={atSettings}
-        />
+        {manageProjects ? (
+          <RailLink
+            to={paths.storage}
+            label="Storage"
+            icon={DatabaseIcon}
+            active={atStorage}
+          />
+        ) : null}
+        {manageCollector ? (
+          <RailLink
+            to={paths.instanceSettings}
+            label="Collector settings"
+            icon={SettingsIcon}
+            active={atSettings}
+          />
+        ) : null}
       </div>
       <div className="mt-auto flex flex-col items-center gap-1">
         <ThemeToggle />
@@ -115,7 +123,6 @@ function Sidebar() {
         >
           {API_URL}
         </p>
-        <VersionLine />
       </div>
     </aside>
   );
@@ -140,9 +147,6 @@ function MobileNav() {
           <LogoMark className="size-6" /> Navigation
         </SheetTitle>
         <AppNav onNavigate={() => setOpen(false)} />
-        <div className="mt-auto border-t border-sidebar-border pt-4">
-          <VersionLine />
-        </div>
       </SheetContent>
     </Sheet>
   );
@@ -155,6 +159,7 @@ export function AppShell() {
 
   return (
     <LiveProvider>
+      <SessionMonitor />
       <ScrollRestoration />
       <div className="flex min-h-svh">
         <Rail />
@@ -163,6 +168,7 @@ export function AppShell() {
           <header className="relative flex h-[72px] shrink-0 items-center gap-3 px-4 md:px-8 lg:px-[60px]">
             <MobileNav />
             <GlobalSearch />
+            <AccountLink />
             <div className="ml-auto flex items-center gap-1 lg:hidden">
               <ThemeToggle />
               <SignOutButton />

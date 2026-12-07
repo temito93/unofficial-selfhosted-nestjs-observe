@@ -1,2 +1,7 @@
 packages:
   - apps/*
+# SWC verifies its native compiler binding during installation.
+# Scarf's install-time analytics are unnecessary for a private collector.
+allowBuilds:
+  '@swc/core': true
+  '@scarf/scarf': false

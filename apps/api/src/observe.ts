@@ -41,12 +41,10 @@ export const SelfObserveModule = ObserveModule.forRootAsync({
       enabled: boot.source !== 'off',
       appKey,
       appSecret,
-      // Self mode reports to this very process unless told otherwise (empty = unset).
+      // Always report locally unless explicitly configured; never inherit the hosted SDK default.
       endpoint:
         config.get('OBSERVE_ENDPOINT', { infer: true }) ||
-        (fromEnv
-          ? undefined
-          : `http://127.0.0.1:${config.get('API_PORT', { infer: true })}`),
+        `http://127.0.0.1:${config.get('API_PORT', { infer: true })}`,
       serviceId: 'observe-api',
       forwardLogs: true,
       http: {

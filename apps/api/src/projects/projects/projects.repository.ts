@@ -37,8 +37,8 @@ export abstract class ProjectsRepository {
   abstract insert(project: NewProject): Promise<ProjectDto>;
   abstract update(id: string, patch: ProjectPatch): Promise<ProjectDto | null>;
   /**
-   * Deletes the project with its applications and keys, and queues the purge of their
-   * telemetry, in one transaction. Returns the deleted key ids, or null when not found.
+   * Deletes an empty project with its applications and keys in one transaction.
+   * Throws PROJECT_NOT_EMPTY when telemetry remains; returns key ids or null if missing.
    */
   abstract delete(id: string): Promise<{ keyIds: string[] } | null>;
 }

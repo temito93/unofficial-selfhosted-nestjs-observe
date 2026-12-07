@@ -51,15 +51,15 @@ function SignOutEverywhere() {
         onConfirm={() => revoke.mutate()}
       >
         <p>
-          Everyone signed in to this collector, on any device, has to enter the
-          password again. You stay signed in here.
+          Your other browser sessions end. Other users are not affected. You
+          stay signed in here.
         </p>
       </ConfirmDialog>
     </div>
   );
 }
 
-/** Session lifetime and sign-out of every browser, when AUTH_PASSWORD is set. */
+/** Global session lifetime, available only to Superadmin. */
 export function SignInPanel() {
   const queryClient = useQueryClient();
   const { data: settings } = useSuspenseQuery(authSettingsQueryOptions());
@@ -90,8 +90,7 @@ export function SignInPanel() {
               }}
             >
               <p className="max-w-xl text-sm text-muted-foreground">
-                The dashboard asks for the password in{' '}
-                <code className="font-mono">AUTH_PASSWORD</code>. A session
+                Every user signs in with their own email and password. A session
                 lasts this long after signing in; a shorter length also ends
                 older sessions.
               </p>
@@ -133,10 +132,8 @@ export function SignInPanel() {
           </>
         ) : (
           <p className="max-w-xl text-sm text-muted-foreground">
-            Anyone who can reach this collector can open the dashboard. Set{' '}
-            <code className="font-mono">AUTH_PASSWORD</code> in its environment
-            and restart it to require a password. The agents' API keys are not
-            affected.
+            The public demo does not require sign-in. Self-hosted installations
+            require an internal user account.
           </p>
         )}
       </PanelBody>

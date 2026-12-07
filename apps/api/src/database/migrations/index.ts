@@ -16,6 +16,9 @@ import { selfObserve } from './0014-self-observe.js';
 import { projectPosition } from './0015-project-position.js';
 import { authSettings } from './0016-auth-settings.js';
 import { customSpans } from './0017-custom-spans.js';
+import { rateLimitBuckets } from './0018-rate-limit-buckets.js';
+import { consoleUsers } from './0019-console-users.js';
+import { weeklyEmail } from './0020-weekly-email.js';
 
 /**
  * All migrations, keyed by name. Names sort lexicographically, so keep the numeric
@@ -40,4 +43,7 @@ export const migrations: Record<string, Migration> = {
   '0015-project-position': projectPosition,
   '0016-auth-settings': authSettings,
   '0017-custom-spans': customSpans,
+  '0018-rate-limit-buckets': rateLimitBuckets,
+  '0019-console-users': consoleUsers,
+  '0020-weekly-email': weeklyEmail,
 };

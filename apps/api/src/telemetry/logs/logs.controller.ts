@@ -1,5 +1,6 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { RequirePermission } from '../../auth/http/permission.decorator.js';
 import { decodeCursor, UUID_ID, type Page } from '../common/cursor.js';
 import { DEFAULT_PAGE_SIZE } from '../common/query.dto.js';
 import { ScopeResolver } from '../common/scope.js';
@@ -8,6 +9,7 @@ import { LogPageDto, LogsQueryDto, type LogItemDto } from './logs.dto.js';
 import { LogsRepository } from './logs.repository.js';
 
 @ApiTags('logs')
+@RequirePermission('telemetry.read')
 @Controller('logs')
 export class LogsController {
   constructor(

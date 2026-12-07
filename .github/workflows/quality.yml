@@ -8,7 +8,7 @@ on:
       node-version:
         description: Node.js version
         type: string
-        default: '22'
+        default: '26.13.0'
 
 permissions:
   contents: read

@@ -15,24 +15,16 @@ export class PostgresAuthSettingsRepository extends AuthSettingsRepository {
   async get(): Promise<AuthSettings> {
     const row = await this.db
       .selectFrom('auth_settings')
-      .select(['session_days', 'session_secret'])
+      .select(['session_days'])
       .where('id', '=', 1)
       .executeTakeFirstOrThrow();
-    return { sessionDays: row.session_days, secret: row.session_secret };
+    return { sessionDays: row.session_days };
   }
 
   async setSessionDays(days: number): Promise<void> {
     await this.db
       .updateTable('auth_settings')
       .set({ session_days: days })
-      .where('id', '=', 1)
-      .execute();
-  }
-
-  async setSecret(secret: string): Promise<void> {
-    await this.db
-      .updateTable('auth_settings')
-      .set({ session_secret: secret })
       .where('id', '=', 1)
       .execute();
   }

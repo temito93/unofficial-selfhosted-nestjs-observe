@@ -22,7 +22,7 @@ const db = createDatabase({
   poolMax: 1,
 });
 try {
-  await migrateToLatest(db, new Logger('Migrator'));
+  await migrateToLatest(db, new Logger('Migrator'), env.DATABASE_SCHEMA);
   new Logger('Migrator').log('Database is up to date');
 } finally {
   await db.destroy();

@@ -1,149 +1,138 @@
 import {
-  ConflictException,
-  HttpException,
-  HttpStatus,
-  Inject,
+  BadRequestException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import { LoginThrottle } from '../domain/login-throttle.js';
+import { loginBudgetKey } from '../../rate-limiting/login-budget-key.js';
+import { RateLimitException } from '../../rate-limiting/rate-limit-exception.js';
+import { RequestBudget } from '../../rate-limiting/request-budget.js';
+import { UsersRepository } from '../../users/application/ports.js';
 import {
-  generateSessionSecret,
-  passwordMatches,
-  sessionKey,
+  can,
+  PERMISSIONS,
+  safeUser,
+  type ConsoleUser,
+  type Permission,
+} from '../../users/domain/user.js';
+import {
+  DUMMY_PASSWORD_HASH,
+  hashPassword,
+  verifyPassword,
+} from '../domain/password.js';
+import {
+  hashSessionToken,
+  newSessionToken,
   sessionMaxAgeSeconds,
-  signSession,
-  verifySession,
 } from '../domain/session.js';
-import { AUTH_PASSWORD, AuthSettingsRepository } from './ports.js';
+import type { UserSession } from '../domain/user-session.js';
+import { AuthSettingsRepository, SessionsRepository } from './ports.js';
 
-/** How long the stored settings are trusted before re-reading them. */
-const CACHE_TTL_MS = 60_000;
-
-export interface AuthStatus {
-  /** AUTH_PASSWORD is set: the dashboard and the query API need a session. */
-  enabled: boolean;
-  /** The request carries a valid session (always true when authentication is off). */
-  authenticated: boolean;
-}
-
-/** A session cookie to set. */
 export interface IssuedSession {
   token: string;
   maxAgeSeconds: number;
 }
-
-interface Cached {
-  sessionDays: number;
-  key: Buffer;
-  fetchedAt: number;
+export interface AuthStatus {
+  enabled: boolean;
+  authenticated: boolean;
+  setupRequired: boolean;
+  user: ConsoleUser | null;
+  permissions: Permission[];
 }
 
-/**
- * Password sign-in for the dashboard and the query API (ADR 0010). Sessions are stateless
- * signed cookies: nothing is stored per session, and the settings (lifetime and signing
- * secret) are cached for 60 s, so checking a request costs no database round trip.
- * Changes made through this instance apply at once; other instances follow within the TTL.
- */
 @Injectable()
 export class Auth {
-  private readonly throttle = new LoginThrottle();
-  private cached: Cached | null = null;
-
   constructor(
-    private readonly repository: AuthSettingsRepository,
-    @Inject(AUTH_PASSWORD) private readonly password: string | undefined,
+    private readonly settingsRepository: AuthSettingsRepository,
+    private readonly users: UsersRepository,
+    private readonly sessions: SessionsRepository,
+    private readonly budget: RequestBudget,
   ) {}
-
-  get enabled(): boolean {
-    return this.password !== undefined;
+  async session(token: string | undefined): Promise<UserSession | null> {
+    const hash = hashSessionToken(token);
+    return hash ? this.sessions.find(hash) : null;
   }
-
-  async isAuthenticated(
-    token: string | undefined,
-    now = new Date(),
-  ): Promise<boolean> {
-    if (!this.enabled) return true;
-    const { key, sessionDays } = await this.current();
-    return verifySession(token, key, sessionDays, now);
+  async isAuthenticated(token: string | undefined): Promise<boolean> {
+    return (await this.session(token)) !== null;
   }
-
   async status(token: string | undefined): Promise<AuthStatus> {
+    const session = await this.session(token);
     return {
-      enabled: this.enabled,
-      authenticated: await this.isAuthenticated(token),
+      enabled: true,
+      authenticated: session !== null,
+      setupRequired: !session && !(await this.users.hasUsers()),
+      user: session ? safeUser(session.user) : null,
+      permissions: session
+        ? PERMISSIONS.filter(
+            (permission) =>
+              (!session.user.mustChangePassword || permission === 'self') &&
+              can(session.user.role, permission),
+          )
+        : [],
     };
   }
-
-  /** Checks the password of one client (its IP) and starts a session. */
   async login(
+    email: string,
     password: string,
     client: string,
-    now = new Date(),
   ): Promise<IssuedSession> {
-    if (this.password === undefined)
-      throw new ConflictException(
-        'Authentication is off: AUTH_PASSWORD is not set',
+    const key = loginBudgetKey(client);
+    const decision = await this.budget.consume(key, 10, 15 * 60);
+    if (!decision.allowed)
+      throw new RateLimitException(
+        decision.retryAfterSeconds,
+        'Too many failed sign-ins. Try again later.',
       );
-    const retryAfter = this.throttle.retryAfter(client, now.getTime());
-    if (retryAfter > 0)
-      throw new HttpException(
-        `Too many failed sign-ins. Try again in ${Math.ceil(retryAfter / 60)} min.`,
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    if (!passwordMatches(password, this.password)) {
-      this.throttle.fail(client, now.getTime());
-      throw new UnauthorizedException('Wrong password');
-    }
-    this.throttle.succeed(client);
-    return this.issue(now);
+    const user = await this.users.findByEmail(email.trim().toLowerCase());
+    const valid = await verifyPassword(
+      password,
+      user?.passwordHash ?? DUMMY_PASSWORD_HASH,
+    );
+    if (!valid || !user?.isActive)
+      throw new UnauthorizedException('Invalid email or password');
+    const { sessionDays } = await this.settingsRepository.get();
+    const maxAgeSeconds = sessionMaxAgeSeconds(sessionDays);
+    const token = newSessionToken();
+    await this.sessions.create(
+      user.id,
+      user.passwordHash,
+      hashSessionToken(token)!,
+      maxAgeSeconds,
+    );
+    await this.budget.reset(key);
+    return { token, maxAgeSeconds };
   }
-
+  async logout(token: string | undefined): Promise<void> {
+    const hash = hashSessionToken(token);
+    if (hash) await this.sessions.revoke(hash);
+  }
   async settings(): Promise<{ enabled: boolean; sessionDays: number }> {
-    const { sessionDays } = await this.current();
-    return { enabled: this.enabled, sessionDays };
+    return { enabled: true, ...(await this.settingsRepository.get()) };
   }
-
   async setSessionDays(
-    sessionDays: number,
+    days: number,
   ): Promise<{ enabled: boolean; sessionDays: number }> {
-    await this.repository.setSessionDays(sessionDays);
-    this.cached = null;
+    await this.settingsRepository.setSessionDays(days);
     return this.settings();
   }
-
-  /**
-   * Rotates the signing secret, which ends every session, and starts a new one for the
-   * caller so they stay signed in.
-   */
-  async signOutEverywhere(now = new Date()): Promise<IssuedSession> {
-    if (!this.enabled)
-      throw new ConflictException(
-        'Authentication is off: AUTH_PASSWORD is not set',
-      );
-    await this.repository.setSecret(generateSessionSecret());
-    this.cached = null;
-    return this.issue(now);
+  async signOutEverywhere(session: UserSession): Promise<void> {
+    await this.sessions.revokeOthers(session.user.id, session.tokenHash);
   }
-
-  private async issue(now: Date): Promise<IssuedSession> {
-    const { key, sessionDays } = await this.current();
-    return {
-      token: signSession(now, key),
-      maxAgeSeconds: sessionMaxAgeSeconds(sessionDays),
-    };
-  }
-
-  private async current(): Promise<Cached> {
-    const now = Date.now();
-    if (this.cached && now - this.cached.fetchedAt < CACHE_TTL_MS)
-      return this.cached;
-    const { sessionDays, secret } = await this.repository.get();
-    this.cached = {
-      sessionDays,
-      key: sessionKey(secret, this.password ?? ''),
-      fetchedAt: now,
-    };
-    return this.cached;
+  async changePassword(
+    session: UserSession,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<void> {
+    const user = await this.users.findById(session.user.id);
+    if (!user?.isActive) throw new UnauthorizedException('Sign in again');
+    if (!(await verifyPassword(currentPassword, user.passwordHash)))
+      throw new BadRequestException('Current password is incorrect');
+    if (newPassword === currentPassword)
+      throw new BadRequestException('Choose a different new password');
+    await this.users.changeOwnPassword(
+      user.id,
+      session.tokenHash,
+      user.passwordHash,
+      await hashPassword(newPassword),
+    );
   }
 }

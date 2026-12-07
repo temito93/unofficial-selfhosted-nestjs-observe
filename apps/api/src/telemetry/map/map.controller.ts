@@ -1,11 +1,13 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { RequirePermission } from '../../auth/http/permission.decorator.js';
 import { ScopeResolver } from '../common/scope.js';
 import { resolveWindow } from '../common/time-window.js';
 import { MapDto, MapQueryDto } from './map.dto.js';
 import { MapRepository } from './map.repository.js';
 
 @ApiTags('map')
+@RequirePermission('telemetry.read')
 @Controller('map')
 export class MapController {
   constructor(

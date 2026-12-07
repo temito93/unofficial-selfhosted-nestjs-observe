@@ -21,22 +21,25 @@ pnpm api:generate                   # regenerate apps/api/openapi.json and the w
 
 Validated at boot by `src/config/env.ts` (class-validator). Loaded from `apps/api/.env`, then the root `.env`;
 real environment variables win. The migrate CLI (`src/database/migrate.ts`) uses the same schema.
-CORS allows every origin, with credentials (the session cookie is `SameSite=Lax`).
+CORS accepts only the exact origins in `CORS_ORIGINS`, with credentials (the session cookie is `SameSite=Lax`). Forwarding headers are trusted only for explicit `TRUST_PROXY` IPs/CIDRs.
 
-| Variable                    | Default     | Notes                                        |
-| --------------------------- | ----------- | -------------------------------------------- |
-| `API_PORT`                  | `3000`      |                                              |
-| `DATABASE_HOST`             | `localhost` |                                              |
-| `DATABASE_PORT`             | `5432`      |                                              |
-| `DATABASE_USER`             | `observe`   |                                              |
-| `DATABASE_PASSWORD`         | `observe`   |                                              |
-| `DATABASE_NAME`             | `observe`   |                                              |
-| `DATABASE_POOL_MAX`         | `10`        | pg pool size                                 |
-| `DATABASE_MIGRATE_ON_START` | `true`      | run pending migrations when the app boots    |
-| `RETENTION_DAYS`            | `14`        | daily partitions older than this are dropped |
-| `AGGREGATE_RETENTION_DAYS`  | `90`        | same for the rollups (min: RETENTION_DAYS)   |
-| `UPDATE_CHECK`              | `true`      | latest GitHub release every 6 h (ADR 0008)   |
-| `AUTH_PASSWORD`             | (unset)     | dashboard/query API sign-in (ADR 0010)       |
+| Variable                     | Default                 | Notes                                                     |
+| ---------------------------- | ----------------------- | --------------------------------------------------------- |
+| `TRUST_PROXY`                | (empty)                 | trusted proxy IPs/CIDRs; empty ignores forwarding headers |
+| `CORS_ORIGINS`               | `http://localhost:5173` | exact origins; empty disables cross-origin access         |
+| `INGEST_REQUESTS_PER_MINUTE` | `120`                   | shared per-application ingest budget across pods          |
+| `TELEMETRY_REDACT_KEYS`      | (empty)                 | extra sensitive keys in addition to built-in secret names |
+| `API_PORT`                   | `3000`                  |                                                           |
+| `DATABASE_HOST`              | `localhost`             |                                                           |
+| `DATABASE_PORT`              | `5432`                  |                                                           |
+| `DATABASE_USER`              | `observe`               |                                                           |
+| `DATABASE_PASSWORD`          | `observe`               |                                                           |
+| `DATABASE_SCHEMA`            | `observe`               | dedicated collector schema; public is not searched        |
+| `DATABASE_NAME`              | `observe`               |                                                           |
+| `DATABASE_POOL_MAX`          | `10`                    | pg pool size                                              |
+| `DATABASE_MIGRATE_ON_START`  | `true`                  | run pending migrations when the app boots                 |
+| `RETENTION_DAYS`             | `14`                    | daily partitions older than this are dropped              |
+| `AGGREGATE_RETENTION_DAYS`   | `90`                    | same for the rollups (min: RETENTION_DAYS)                |
 
 ## Layout
 
@@ -83,9 +86,6 @@ src/
   self-observe/                          /api/self-observe: the switch for the collector's own telemetry, the
                                          boot decision for the agent (observe.ts) and its in-memory ingest
                                          credentials (ADR 0009)
-  updates/                               /api/updates: latest GitHub release vs. the running version, every 6 h
-                                         (ADR 0008); domain (semver, schedule), UpdateChecker, GitHub and
-                                         Postgres adapters
   openapi/                               document builder + generate.ts (writes apps/api/openapi.json)
 ```
 
@@ -100,7 +100,7 @@ Day-partitioned (range on the time column, UTC days, partitions named `<table>_p
 rollups `requests_1m`, `jobs_1m`, `users_1h`, `user_presence_15m` and `span_stats_5m`.
 Plain tables: `services`, `service_versions`, `error_groups`, `error_group_culprits`, `profiles`, `application_usage`, and
 the management tables `projects`, `applications`, `api_keys`, `application_purges`, `storage_trims`,
-`update_check` (one row: the update check switch and last result) and `self_observe` (one row: the
+`rate_limit_buckets` (shared login/ingest budgets), `update_check` (one row: the update check switch and last result) and `self_observe` (one row: the
 self-observe switch and its application).
 
 - **Projects -> applications -> API keys.** A project has a unique, immutable `slug`; an application has a
@@ -272,3 +272,7 @@ The dashboard's client is generated from `apps/api/openapi.json`, which is commi
   `plainToInstance` + `validateSync` using the global `ValidationPipe` options. Never mock Kysely: a
   Postgres adapter is covered by running the app. Also verify with build/typecheck/lint and by running the app.
 - Wire-format changes: edit `src/ingest/domain/wire.ts` and `docs/protocol.md` together.
+
+Console access uses individual users and explicit Superadmin/Admin/Viewer permissions. No public signup or shared-password environment fallback exists. Create the first Superadmin only by manually applying `deploy/bootstrap-superadmin.sql` to the collector database with a supported salted scrypt hash; see README and ADR 0010. No package-manager bootstrap command is provided.
+
+GitHub release checks and /api/updates routes were removed on 2026-12-07. Migration 0013 and its table remain historical only.

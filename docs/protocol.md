@@ -62,8 +62,14 @@ A self-hosted collector normally answers `200 {}` or `200 { "degraded": false }`
 
 - `POST /applications/telemetry` inflates gzip (body limit 20 MB) and validates lightly: `serviceId` must be
   a non-empty string of at most 100 characters, and `snapshots`, `jobs`, `custom`, `logs` and `objectives` must be
-  arrays and `runtime` an object when present. Anything else is a `400`. Malformed items inside a section
+  arrays and `runtime` an object when present. Request, job, custom metric and log sections are limited to
+  5000 entries each, objectives to 100, and service versions to 50 characters. Anything else is a `400`. Malformed items inside a section
   (for example a snapshot without `ti`/`op`) are skipped, not rejected.
+- Both ingest bodies are limited to 128 levels of JSON nesting and 200,000 values/containers in total,
+  including unknown fields. This iterative structural check rejects excessive complexity with `400`
+  before mapping or persistence. The 20 MB inflated HTTP body limit remains in place.
+- Historical traces that exceed the same structural bounds return `422` on detail reads instead of
+  exhausting the decoder's call stack. Supported traces are not truncated or altered.
 - Both ingest endpoints require the `x-api-key` / `x-api-secret` of an API key. The key belongs to one
   **application** of a project, and every row of the batch is stored under that application. Missing,
   unknown, wrong or revoked credentials give `401` (there is no default application), and the
@@ -72,6 +78,11 @@ A self-hosted collector normally answers `200 {}` or `200 { "degraded": false }`
 - `serviceId` is kept as an attribute of the rows (an _instance_ of the application). The same serviceId
   can appear in several applications, for example with one project per environment.
 - Runtime samples, the service sighting and profiles are stamped with the time the batch is received.
+- Both ingest endpoints share an application-level request budget across keys and pods. The default is
+  120 requests per minute (`INGEST_REQUESTS_PER_MINUTE`). Over-budget requests return `429` with a
+  `Retry-After` header; a counter storage outage returns `503`. Authentication runs before budget reservation.
+- Before persistence, built-in secret keys and common credential text/URL forms are redacted. Additional
+  sensitive keys can be configured with `TELEMETRY_REDACT_KEYS`. Existing stored data is not rewritten.
 - Success is always `200 {"degraded": false}`. The collector never asks the agent to degrade.
 - Events older than `RETENTION_DAYS`, or more than one day in the future, are dropped silently.
 - `POST /applications/profiles` stores the raw windows and answers `200 {}`. It never sends the `403`

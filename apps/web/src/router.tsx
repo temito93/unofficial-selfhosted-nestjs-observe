@@ -5,10 +5,15 @@ import { PageSkeleton } from '@/components/states';
 import { apiKeysQueryOptions } from '@/features/api-keys/queries';
 import { applicationsQueryOptions } from '@/features/applications/queries';
 import { loginHref, safeNext } from '@/features/auth/login-path';
+import { hasPermission } from '@/features/auth/permissions';
 import {
   authSettingsQueryOptions,
   sessionQueryOptions,
 } from '@/features/auth/queries';
+import {
+  consoleAuditQueryOptions,
+  consoleUsersQueryOptions,
+} from '@/features/console-users/queries';
 import {
   errorGroupQueryOptions,
   errorGroupsQueryOptions,
@@ -62,10 +67,11 @@ import {
 } from '@/features/storage/queries';
 import { projectStorageSearch } from '@/features/storage/search';
 import { traceQueryOptions } from '@/features/traces/queries';
-import { updateStatusQueryOptions } from '@/features/updates/queries';
 import { userQueryOptions, usersQueryOptions } from '@/features/users/queries';
 import { userSearch, usersSearch } from '@/features/users/search';
+import { weeklyEmailSettingsQueryOptions } from '@/features/weekly-email/queries';
 import { errorStatus } from '@/lib/api/client';
+import type { ConsolePermission } from '@/lib/api/generated/api';
 import { pickWindow, scopeFromParams, windowFromParams } from '@/lib/api/scope';
 import { paths } from '@/lib/paths';
 import { parseRequestSearch } from '@/lib/search';
@@ -83,13 +89,23 @@ import {
  * signed out and go to the sign-in page, coming back here afterwards.
  */
 function onUnauthorized(error: unknown) {
+  if (errorStatus(error) === 403) {
+    void queryClient
+      .fetchQuery(sessionQueryOptions())
+      .then((session) => {
+        if (session.user?.mustChangePassword)
+          void router.navigate(paths.changePassword, { replace: true });
+      })
+      .catch(() => {});
+    return;
+  }
   if (errorStatus(error) !== 401) return;
   const location = router.state.navigation.location ?? router.state.location;
   if (location.pathname === paths.login) return;
-  queryClient.setQueryData(sessionQueryOptions().queryKey, {
-    enabled: true,
-    authenticated: false,
+  void queryClient.cancelQueries({
+    predicate: (q) => q.queryKey[0] !== 'auth',
   });
+  queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'auth' });
   void router.navigate(loginHref(location.pathname + location.search), {
     replace: true,
   });
@@ -134,22 +150,41 @@ const appPath = (url: URL) =>
     : url.pathname;
 
 /**
- * With AUTH_PASSWORD set on the collector, the app needs a session first. A middleware, so
+ * The app needs an authenticated internal user first. A middleware, so
  * it runs before any loader fires a request that would only get a 401.
  */
 const requireSession: MiddlewareFunction = async ({ request }) => {
-  const session = await queryClient.ensureQueryData(sessionQueryOptions());
+  const session = await queryClient.fetchQuery(sessionQueryOptions());
   if (session.enabled && !session.authenticated) {
     const url = new URL(request.url);
     throw redirect(loginHref(appPath(url) + url.search));
   }
+  if (
+    session.user?.mustChangePassword &&
+    appPath(new URL(request.url)) !== paths.changePassword
+  )
+    throw redirect(paths.changePassword);
 };
+
+const requirePermission =
+  (permission: ConsolePermission): MiddlewareFunction =>
+  async () => {
+    const session = await queryClient.ensureQueryData(sessionQueryOptions());
+    if (!hasPermission(session, permission))
+      throw new Response('You do not have permission to open this page.', {
+        status: 403,
+      });
+  };
 
 /** The sign-in page only makes sense while signed out. */
 async function redirectIfSignedIn({ request }: LoaderFunctionArgs) {
-  const session = await queryClient.ensureQueryData(sessionQueryOptions());
+  const session = await queryClient.fetchQuery(sessionQueryOptions());
   if (!session.enabled || session.authenticated) {
-    return redirect(safeNext(new URL(request.url).searchParams.get('next')));
+    return redirect(
+      session.user?.mustChangePassword
+        ? paths.changePassword
+        : safeNext(new URL(request.url).searchParams.get('next')),
+    );
   }
   return null;
 }
@@ -182,6 +217,18 @@ export const router = createBrowserRouter(
       }),
     },
     {
+      path: '/change-password',
+      loader: () =>
+        import.meta.env.VITE_DEMO === 'true' ? redirect(paths.projects) : null,
+      middleware: [requireSession],
+      HydrateFallback: PageSkeleton,
+      ErrorBoundary: RouteError,
+      lazy: async () => ({
+        Component: (await import('@/features/auth/change-password-page'))
+          .ChangePasswordPage,
+      }),
+    },
+    {
       path: '/',
       Component: AppShell,
       middleware: [requireSession],
@@ -209,7 +256,27 @@ export const router = createBrowserRouter(
               }),
             },
             {
+              path: 'admin/users',
+              middleware: [requirePermission('users.manage')],
+              loader: async () => {
+                await Promise.all([
+                  queryClient.ensureInfiniteQueryData(
+                    consoleUsersQueryOptions(),
+                  ),
+                  queryClient.ensureInfiniteQueryData(
+                    consoleAuditQueryOptions(),
+                  ),
+                ]);
+              },
+              lazy: async () => ({
+                Component: (
+                  await import('@/features/console-users/console-users-page')
+                ).ConsoleUsersPage,
+              }),
+            },
+            {
               path: 'storage',
+              middleware: [requirePermission('projects.manage')],
               loader: async () => {
                 await queryClient.ensureQueryData(
                   storageOverviewQueryOptions(),
@@ -222,11 +289,16 @@ export const router = createBrowserRouter(
             },
             {
               path: 'settings',
+              middleware: [requirePermission('collector.manage')],
               loader: async () => {
                 await Promise.all([
-                  queryClient.ensureQueryData(updateStatusQueryOptions()),
                   queryClient.ensureQueryData(selfObserveQueryOptions()),
                   queryClient.ensureQueryData(authSettingsQueryOptions()),
+                  import.meta.env.VITE_DEMO === 'true'
+                    ? Promise.resolve()
+                    : queryClient.ensureQueryData(
+                        weeklyEmailSettingsQueryOptions(),
+                      ),
                 ]);
               },
               lazy: async () => ({
@@ -653,6 +725,7 @@ export const router = createBrowserRouter(
                 },
                 {
                   path: 'keys',
+                  middleware: [requirePermission('keys.manage')],
                   loader: async (args) => {
                     const project = projectOf(args);
                     await Promise.all([
@@ -672,6 +745,7 @@ export const router = createBrowserRouter(
                 },
                 {
                   path: 'settings',
+                  middleware: [requirePermission('projects.manage')],
                   loader: (args) => {
                     // The storage summary is secondary: don't hold the page for it.
                     void queryClient.prefetchQuery(
@@ -686,6 +760,7 @@ export const router = createBrowserRouter(
                 },
                 {
                   path: 'settings/storage',
+                  middleware: [requirePermission('projects.manage')],
                   loader: async (args) => {
                     const project = projectOf(args);
                     const { application } = parseRequestSearch(

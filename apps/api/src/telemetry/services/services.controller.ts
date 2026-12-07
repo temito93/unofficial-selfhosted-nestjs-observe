@@ -1,5 +1,6 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { RequirePermission } from '../../auth/http/permission.decorator.js';
 import { ScopeResolver } from '../common/scope.js';
 import { resolveWindow } from '../common/time-window.js';
 import {
@@ -15,6 +16,7 @@ import {
 } from './services.repository.js';
 
 @ApiTags('services')
+@RequirePermission('telemetry.read')
 @Controller('services')
 export class ServicesController {
   constructor(

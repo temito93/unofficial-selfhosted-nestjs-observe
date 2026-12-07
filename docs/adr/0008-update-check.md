@@ -1,5 +1,7 @@
 # ADR 0008: Update check against GitHub releases
 
+> Update checking was removed on 2026-12-07. References below describe the historical architecture; no release-check worker, HTTP routes or GitHub polling remain.
+
 - Status: accepted
 - Date: 2026-11-01
 

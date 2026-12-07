@@ -5,6 +5,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { RequirePermission } from '../../auth/http/permission.decorator.js';
 import { ScopeResolver } from '../common/scope.js';
 import { resolveWindow } from '../common/time-window.js';
 import {
@@ -16,6 +17,7 @@ import {
 import { MetricsRepository } from './metrics.repository.js';
 
 @ApiTags('metrics')
+@RequirePermission('telemetry.read')
 @Controller('metrics')
 export class MetricsController {
   constructor(

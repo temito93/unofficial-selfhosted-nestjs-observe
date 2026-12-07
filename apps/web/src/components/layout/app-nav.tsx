@@ -1,4 +1,5 @@
 import { ScopedLink } from '@/components/scoped-link';
+import { usePermission } from '@/features/auth/use-permission';
 import { projectQueryOptions } from '@/features/projects/queries';
 import { paths } from '@/lib/paths';
 import { cn } from '@/lib/utils';
@@ -14,6 +15,7 @@ import {
   LayoutGridIcon,
   SettingsIcon,
   SquareTerminalIcon,
+  UsersRoundIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -100,10 +102,22 @@ function Breadcrumb({ project }: { project?: string }) {
 }
 
 function RootNav({ onNavigate }: { onNavigate?: () => void }) {
+  const manageProjects = usePermission('projects.manage');
+  const manageCollector = usePermission('collector.manage');
+  const manageUsers = usePermission('users.manage');
   const { pathname } = useLocation();
   return (
     <nav aria-label="Main" className="flex flex-col gap-1.5">
       <Breadcrumb />
+      {manageUsers ? (
+        <NavItem
+          to={paths.consoleUsers}
+          label="Access & users"
+          icon={UsersRoundIcon}
+          active={isUnder(pathname, paths.consoleUsers)}
+          onNavigate={onNavigate}
+        />
+      ) : null}
       <NavItem
         to={paths.projects}
         label="Projects"
@@ -111,20 +125,24 @@ function RootNav({ onNavigate }: { onNavigate?: () => void }) {
         active={isUnder(pathname, paths.projects)}
         onNavigate={onNavigate}
       />
-      <NavItem
-        to={paths.storage}
-        label="Storage"
-        icon={DatabaseIcon}
-        active={isUnder(pathname, paths.storage)}
-        onNavigate={onNavigate}
-      />
-      <NavItem
-        to={paths.instanceSettings}
-        label="Settings"
-        icon={SettingsIcon}
-        active={isUnder(pathname, paths.instanceSettings)}
-        onNavigate={onNavigate}
-      />
+      {manageProjects ? (
+        <NavItem
+          to={paths.storage}
+          label="Storage"
+          icon={DatabaseIcon}
+          active={isUnder(pathname, paths.storage)}
+          onNavigate={onNavigate}
+        />
+      ) : null}
+      {manageCollector ? (
+        <NavItem
+          to={paths.instanceSettings}
+          label="Settings"
+          icon={SettingsIcon}
+          active={isUnder(pathname, paths.instanceSettings)}
+          onNavigate={onNavigate}
+        />
+      ) : null}
     </nav>
   );
 }
@@ -136,6 +154,8 @@ function ProjectNav({
   project: string;
   onNavigate?: () => void;
 }) {
+  const manageProjects = usePermission('projects.manage');
+  const manageKeys = usePermission('keys.manage');
   const { pathname } = useLocation();
   // Non-suspending: the layout loader already warmed it, and the nav must never block.
   const { data } = useQuery(projectQueryOptions(project));
@@ -249,20 +269,24 @@ function ProjectNav({
         active={isUnder(pathname, paths.logs(project))}
         onNavigate={onNavigate}
       />
-      <NavItem
-        to={paths.keys(project)}
-        label="API keys"
-        icon={KeyRoundIcon}
-        active={isUnder(pathname, paths.keys(project))}
-        onNavigate={onNavigate}
-      />
-      <NavItem
-        to={paths.settings(project)}
-        label="Settings"
-        icon={SettingsIcon}
-        active={isUnder(pathname, paths.settings(project))}
-        onNavigate={onNavigate}
-      />
+      {manageKeys ? (
+        <NavItem
+          to={paths.keys(project)}
+          label="API keys"
+          icon={KeyRoundIcon}
+          active={isUnder(pathname, paths.keys(project))}
+          onNavigate={onNavigate}
+        />
+      ) : null}
+      {manageProjects ? (
+        <NavItem
+          to={paths.settings(project)}
+          label="Settings"
+          icon={SettingsIcon}
+          active={isUnder(pathname, paths.settings(project))}
+          onNavigate={onNavigate}
+        />
+      ) : null}
     </nav>
   );
 }

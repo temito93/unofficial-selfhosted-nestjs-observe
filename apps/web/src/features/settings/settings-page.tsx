@@ -151,8 +151,8 @@ export function SettingsPage() {
           <div className="max-w-xl text-sm">
             <p className="font-medium">Delete this project</p>
             <p className="text-muted-foreground">
-              Deletes its applications and API keys, and purges all of its
-              telemetry. Agents of its applications start getting 401.
+              Only projects without stored telemetry can be deleted. Its
+              applications and API keys are removed too.
             </p>
           </div>
           <Button
@@ -180,8 +180,9 @@ export function SettingsPage() {
       >
         <p>
           This deletes {project.applicationCount}{' '}
-          {project.applicationCount === 1 ? 'application' : 'applications'},
-          their API keys and all telemetry. It can't be undone.
+          {project.applicationCount === 1 ? 'application' : 'applications'}, and
+          their API keys. Deletion is blocked if any telemetry exists. It can't
+          be undone.
         </p>
         <label className="mt-2 flex flex-col gap-2 text-foreground">
           <span className="text-sm">

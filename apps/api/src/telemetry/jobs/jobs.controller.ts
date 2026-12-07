@@ -12,6 +12,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { RequirePermission } from '../../auth/http/permission.decorator.js';
 import { decodeCursor, UUID_ID, type Page } from '../common/cursor.js';
 import { DEFAULT_PAGE_SIZE, ScopeQueryDto } from '../common/query.dto.js';
 import { ScopeResolver } from '../common/scope.js';
@@ -27,6 +28,7 @@ import {
 import { JobsRepository } from './jobs.repository.js';
 
 @ApiTags('jobs')
+@RequirePermission('telemetry.read')
 @Controller('jobs')
 export class JobsController {
   constructor(

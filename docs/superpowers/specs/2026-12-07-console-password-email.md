@@ -1,0 +1,7 @@
+# Console password behavior
+
+Implement the user's Turkey citypay-v2.0 administrator behavior: no self role/status mutations; own password change requires current password; another Superadmin resets a user's password to a random temporary credential emailed only to that user. New users receive the same email delivery, with no credential in API responses/UI. Temporary-password sessions of every role remain restricted to own security actions and are routed to the required change-password page.
+
+Reuse existing SMTP configuration and Nodemailer, without another queue, dependency or secret. Match Turkey's transactional boundary: create/reset, session revocation and audit commit only after SMTP accepts delivery. A mail/config error rolls the transaction back. SMTP cannot participate in PostgreSQL atomicity: if acceptance is uncertain or database commit fails after acceptance, an email can contain an unusable temporary credential; the operator retries reset, and the previous database credential stays valid if rollback occurred. No automatic reset retries or plaintext persistence/logging. Bound transport timeouts to limit security-lock duration. SMTP acceptance does not guarantee inbox delivery.
+
+Keep the last-active-Superadmin protection. Recheck actor eligibility under the existing security mutation lock. Preserve schema isolation and all unrelated dashboard behavior. Verify fake-port password behavior, all-role access gates, real SQL rollback/session revocation and local fake SMTP delivery; never email real recipients in verification.

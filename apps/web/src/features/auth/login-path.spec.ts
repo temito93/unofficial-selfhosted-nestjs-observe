@@ -15,6 +15,9 @@ describe('safeNext', () => {
     ['//evil.example'],
     ['/\\evil.example'],
     ['/login?next=/x'],
+    ['/change-password'],
+    ['/change-password?next=/x'],
+    ['/login#fragment'],
   ])('falls back to the start page for %j', (next) => {
     expect(safeNext(next)).toBe('/');
   });

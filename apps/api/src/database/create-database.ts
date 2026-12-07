@@ -1,6 +1,7 @@
 import { Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 import type { Database } from './database.types.js';
+import { databaseSearchPath } from './schema.js';
 
 // Return int8 (count, bigint ids) as JS numbers. Ids are cast to text in queries where needed.
 pg.types.setTypeParser(pg.types.builtins.INT8, (value) => Number(value));
@@ -16,14 +17,17 @@ export interface DatabaseOptions {
   password: string;
   database: string;
   poolMax: number;
+  schema?: string;
 }
 
 export function createDatabase({
   poolMax,
+  schema = 'observe',
   ...connection
 }: DatabaseOptions): Kysely<Database> {
   const pool = new pg.Pool({
     ...connection,
+    options: databaseSearchPath(schema),
     max: poolMax,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 10_000,

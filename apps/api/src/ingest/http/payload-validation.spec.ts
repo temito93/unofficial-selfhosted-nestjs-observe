@@ -90,3 +90,53 @@ describe('parseProfilesPayload', () => {
     );
   });
 });
+
+describe('ingest resource boundaries', () => {
+  it.each(['snapshots', 'jobs', 'custom', 'logs'])(
+    'rejects more than 5000 %s entries',
+    (section) => {
+      expect(() =>
+        parseTelemetryBatch({
+          serviceId: 'svc',
+          [section]: Array(5001).fill(null),
+        }),
+      ).toThrow(/5000/);
+      expect(() =>
+        parseTelemetryBatch({
+          serviceId: 'svc',
+          [section]: Array(5000).fill(null),
+        }),
+      ).not.toThrow();
+    },
+  );
+
+  it('enforces the documented objective and release version limits', () => {
+    expect(() =>
+      parseTelemetryBatch({
+        serviceId: 'svc',
+        objectives: Array(101).fill(null),
+      }),
+    ).toThrow(/100/);
+    expect(() =>
+      parseTelemetryBatch({ serviceId: 'svc', serviceVersion: 'v'.repeat(51) }),
+    ).toThrow(/50/);
+    expect(() =>
+      parseTelemetryBatch({ serviceId: 'svc', serviceVersion: 'v'.repeat(50) }),
+    ).not.toThrow();
+  });
+
+  it('rejects deeply nested telemetry and profiles before persistence', () => {
+    let value: unknown = {};
+    for (let i = 0; i < 140; i++) value = { child: value };
+    expect(() =>
+      parseTelemetryBatch({ serviceId: 'svc', snapshots: [{ t: [value] }] }),
+    ).toThrow(/nesting/);
+    expect(() => parseProfilesPayload({ windows: [value] })).toThrow(/nesting/);
+  });
+
+  it('bounds aggregate complexity, including extra fields', () => {
+    expect(() =>
+      parseTelemetryBatch({ serviceId: 'svc', extra: Array(200001).fill(0) }),
+    ).toThrow(/complexity/);
+  });
+});

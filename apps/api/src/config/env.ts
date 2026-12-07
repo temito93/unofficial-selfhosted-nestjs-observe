@@ -9,6 +9,8 @@ import {
   MinLength,
   validateSync,
 } from 'class-validator';
+import { validateDatabaseSchema } from '../database/schema.js';
+import { corsOrigins, trustedProxies } from '../http-security.js';
 
 // Transforms read the raw value from `obj`, because implicit conversion has already
 // turned strings like "false" into `true` by the time `value` is passed in.
@@ -29,10 +31,29 @@ const toBoolean = ({ obj, key }: RawTransform) => {
 
 /** Environment variables read by the API (and the migrate CLI). See the root `.env.example`. */
 export class Env {
+  @IsString() APP_TIMEZONE: string = 'UTC';
+  @IsString() COUNTRY: string = '';
+  @IsString() MAILER_SMTP_HOST: string = '';
+  @IsString() MAILER_SMTP_PORT: string = '587';
+  @IsString() MAILER_SMTP_USERNAME: string = '';
+  @IsString() MAILER_SMTP_PASSWORD: string = '';
+  @IsString() MAILER_FROM: string = '';
+  @IsString() OBSERVE_DASHBOARD_URL: string = '';
+  @Transform(toBoolean) @IsBoolean() WEEKLY_EMAIL_WORKER_ENABLED: boolean =
+    true;
+
   @IsInt()
   @Min(1)
   @Max(65535)
   API_PORT: number = 3000;
+
+  /** Comma-separated trusted proxy IPs/CIDRs. Empty: ignore forwarding headers. */
+  @IsString()
+  TRUST_PROXY: string = '';
+
+  /** Exact dashboard origins; empty: same-origin dashboard only. */
+  @IsString()
+  CORS_ORIGINS: string = 'http://localhost:5173';
 
   // The DATABASE_* defaults match docker-compose, so the app can boot (e.g. preview mode) without env.
   @IsString()
@@ -55,6 +76,10 @@ export class Env {
   @MinLength(1)
   DATABASE_NAME: string = 'observe';
 
+  /** Dedicated collector schema; public is never searched. */
+  @IsString()
+  DATABASE_SCHEMA: string = 'observe';
+
   /** Max connections in the pg pool. */
   @IsInt()
   @Min(1)
@@ -71,31 +96,21 @@ export class Env {
   @Max(3650)
   RETENTION_DAYS: number = 14;
 
+  /** Shared budget for both ingest endpoints, per application across all pods. */
+  @IsInt()
+  @Min(1)
+  @Max(10000)
+  INGEST_REQUESTS_PER_MINUTE: number = 120;
+
+  /** Extra sensitive JSON keys (comma-separated), in addition to built-in secret names. */
+  @IsString()
+  TELEMETRY_REDACT_KEYS: string = '';
+
   /** Days of per-minute rollups (charts and stats) to keep; at least RETENTION_DAYS. */
   @IsInt()
   @Min(1)
   @Max(3650)
   AGGREGATE_RETENTION_DAYS: number = 90;
-
-  /**
-   * Look up the latest release on GitHub every 6 hours (ADR 0008). false: never, and the
-   * dashboard's switch can't turn it on.
-   */
-  @Transform(toBoolean)
-  @IsBoolean()
-  UPDATE_CHECK: boolean = true;
-
-  /**
-   * Password for the dashboard and the query API (ADR 0010). Unset or empty: no sign-in.
-   * The ingest routes keep using API keys.
-   */
-  @Transform(({ obj, key }: RawTransform) => {
-    const value = obj[key];
-    return typeof value === 'string' && value !== '' ? value : undefined;
-  })
-  @IsOptional()
-  @IsString()
-  AUTH_PASSWORD?: string;
 
   /** Built dashboard to serve from `/` (set in the Docker image). Unset: API only. */
   @IsOptional()
@@ -133,6 +148,16 @@ export function validateEnv(config: Record<string, unknown>): Env {
       .join('; ');
     throw new Error(`Invalid environment: ${details}`);
   }
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: env.APP_TIMEZONE }).format();
+  } catch {
+    throw new Error('Invalid APP_TIMEZONE: use an IANA timezone');
+  }
+  if (env.COUNTRY && !/^[A-Z]{2}$/i.test(env.COUNTRY))
+    throw new Error('Invalid COUNTRY: use a two-letter country code');
+  validateDatabaseSchema(env.DATABASE_SCHEMA);
+  trustedProxies(env.TRUST_PROXY);
+  corsOrigins(env.CORS_ORIGINS);
   return env;
 }
 
@@ -145,5 +170,6 @@ export function databaseOptions(get: <K extends keyof Env>(key: K) => Env[K]) {
     password: get('DATABASE_PASSWORD'),
     database: get('DATABASE_NAME'),
     poolMax: get('DATABASE_POOL_MAX'),
+    schema: get('DATABASE_SCHEMA'),
   };
 }

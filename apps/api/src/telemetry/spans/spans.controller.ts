@@ -1,5 +1,6 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { RequirePermission } from '../../auth/http/permission.decorator.js';
 import { decodeCursor, UUID_ID, type Page } from '../common/cursor.js';
 import { DEFAULT_PAGE_SIZE } from '../common/query.dto.js';
 import { ScopeResolver } from '../common/scope.js';
@@ -24,6 +25,7 @@ const ROLLUP_NOTE =
   'Read from 5-minute rollups: the window starts at the 5-minute bucket containing `from`.';
 
 @ApiTags('spans')
+@RequirePermission('telemetry.read')
 @Controller('spans')
 export class SpansController {
   constructor(

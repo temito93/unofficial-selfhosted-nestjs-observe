@@ -1,3 +1,5 @@
+import { UnprocessableEntityException } from '@nestjs/common';
+import { jsonComplexityError } from '../../ingest/domain/payload-limits.js';
 import type { Primitive, WireError } from '../../ingest/domain/wire.js';
 import type { TraceSpanDto } from './common.dto.js';
 
@@ -11,6 +13,15 @@ const num = (value: unknown) =>
 
 /** Decodes the stored wire span tree (single-letter keys) into the API shape. */
 export function decodeTrace(nodes: unknown): TraceSpanDto[] {
+  const complexityError = jsonComplexityError(nodes);
+  if (complexityError)
+    throw new UnprocessableEntityException(
+      `Stored trace cannot be decoded: ${complexityError}`,
+    );
+  return decodeNodes(nodes);
+}
+
+function decodeNodes(nodes: unknown): TraceSpanDto[] {
   if (!Array.isArray(nodes)) return [];
   return nodes.filter(isRecord).map((node) => ({
     spanId: str(node.s),
@@ -27,7 +38,7 @@ export function decodeTrace(nodes: unknown): TraceSpanDto[] {
         : isRecord(node.e)
           ? (node.e as unknown as WireError)
           : null,
-    children: decodeTrace(node.ch),
+    children: decodeNodes(node.ch),
   }));
 }
 

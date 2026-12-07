@@ -5,6 +5,7 @@ import { IngestProfilesUseCase } from '../application/ingest-profiles.use-case.j
 import { IngestTelemetryUseCase } from '../application/ingest-telemetry.use-case.js';
 import type { WireIngestReply } from '../domain/wire.js';
 import { IngestApplication, IngestAuthGuard } from './ingest-auth.guard.js';
+import { IngestRateLimitGuard } from './ingest-rate-limit.guard.js';
 import {
   parseProfilesPayload,
   parseTelemetryBatch,
@@ -19,7 +20,7 @@ import {
 @ApiExcludeController()
 @Public()
 @Controller('applications')
-@UseGuards(IngestAuthGuard)
+@UseGuards(IngestAuthGuard, IngestRateLimitGuard)
 export class IngestController {
   constructor(
     private readonly ingestTelemetry: IngestTelemetryUseCase,

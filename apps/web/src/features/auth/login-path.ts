@@ -8,7 +8,15 @@ import { paths } from '@/lib/paths';
 export function safeNext(next: string | null | undefined): string {
   if (!next?.startsWith('/') || next.startsWith('//') || next.includes('\\'))
     return '/';
-  if (next === paths.login || next.startsWith(`${paths.login}?`)) return '/';
+  if (
+    [paths.login, paths.changePassword].some(
+      (path) =>
+        next === path ||
+        next.startsWith(`${path}?`) ||
+        next.startsWith(`${path}#`),
+    )
+  )
+    return '/';
   return next;
 }
 

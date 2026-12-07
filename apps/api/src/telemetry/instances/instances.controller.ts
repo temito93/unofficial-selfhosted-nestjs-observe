@@ -1,11 +1,13 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { RequirePermission } from '../../auth/http/permission.decorator.js';
 import { ScopeQueryDto } from '../common/query.dto.js';
 import { ScopeResolver } from '../common/scope.js';
 import { InstanceSummaryDto } from './instances.dto.js';
 import { InstancesRepository } from './instances.repository.js';
 
 @ApiTags('instances')
+@RequirePermission('telemetry.read')
 @Controller('instances')
 export class InstancesController {
   constructor(

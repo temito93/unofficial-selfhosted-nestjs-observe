@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../../config/env.js';
+import { redactSecrets } from '../domain/redact-secrets.js';
 import { mapTelemetryBatch } from '../domain/telemetry-batch.mapper.js';
 import type { WireIngestReply, WireTelemetryBatch } from '../domain/wire.js';
 import { TelemetryWriter } from './ports.js';
@@ -12,12 +13,14 @@ const MAX_CLOCK_SKEW_MS = DAY_MS;
 @Injectable()
 export class IngestTelemetryUseCase {
   private readonly retentionMs: number;
+  private readonly redactKeys: string;
 
   constructor(
     private readonly writer: TelemetryWriter,
     config: ConfigService<Env, true>,
   ) {
     this.retentionMs = config.get('RETENTION_DAYS', { infer: true }) * DAY_MS;
+    this.redactKeys = config.get('TELEMETRY_REDACT_KEYS', { infer: true });
   }
 
   async execute(
@@ -25,10 +28,15 @@ export class IngestTelemetryUseCase {
     batch: WireTelemetryBatch,
   ): Promise<WireIngestReply> {
     const receivedAt = new Date();
-    const record = mapTelemetryBatch(applicationId, batch, receivedAt, {
-      notBefore: new Date(receivedAt.getTime() - this.retentionMs),
-      notAfter: new Date(receivedAt.getTime() + MAX_CLOCK_SKEW_MS),
-    });
+    const record = mapTelemetryBatch(
+      applicationId,
+      redactSecrets(batch, this.redactKeys),
+      receivedAt,
+      {
+        notBefore: new Date(receivedAt.getTime() - this.retentionMs),
+        notAfter: new Date(receivedAt.getTime() + MAX_CLOCK_SKEW_MS),
+      },
+    );
     await this.writer.write(record);
     // A self-hosted collector never asks the agent to degrade.
     return { degraded: false };

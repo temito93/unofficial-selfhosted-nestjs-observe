@@ -13,6 +13,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { RequirePermission } from '../../auth/http/permission.decorator.js';
 import { ScopeResolver, type ScopeInput } from '../common/scope.js';
 import { resolveWindow } from '../common/time-window.js';
 import {
@@ -29,6 +30,7 @@ const NO_INSTANCE =
   'The `instance` filter is not supported here: user stats are not kept per instance.';
 
 @ApiTags('users')
+@RequirePermission('telemetry.read')
 @Controller('users')
 export class UsersController {
   constructor(

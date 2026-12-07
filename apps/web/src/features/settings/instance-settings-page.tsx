@@ -1,7 +1,7 @@
 import { Page, PageHeader, PageTitle } from '@/components/page';
 import { SignInPanel } from '@/features/auth/sign-in-panel';
 import { SelfObservePanel } from '@/features/self-observe/self-observe-panel';
-import { UpdatesPanel } from '@/features/updates/updates-panel';
+import { WeeklyEmailPanel } from '@/features/weekly-email/weekly-email-panel';
 
 /** Settings of the whole collector, outside any project. */
 export function InstanceSettingsPage() {
@@ -12,9 +12,9 @@ export function InstanceSettingsPage() {
           Collector settings
         </PageTitle>
       </PageHeader>
-      <UpdatesPanel />
       <SelfObservePanel />
       <SignInPanel />
+      {import.meta.env.VITE_DEMO !== 'true' ? <WeeklyEmailPanel /> : null}
     </Page>
   );
 }

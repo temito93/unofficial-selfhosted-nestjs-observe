@@ -12,7 +12,10 @@ services:
       - postgres-data:/var/lib/postgresql
 
   observe:
-    image: ghcr.io/montejojorge/unofficial-selfhosted-nestjs-observe:${OBSERVE_VERSION:-latest}
+    image: unofficial-selfhosted-nestjs-observe:${OBSERVE_VERSION:-local}
+    build:
+      context: ..
+      dockerfile: Dockerfile
     restart: unless-stopped
     depends_on:
       - postgres
@@ -22,12 +25,25 @@ services:
       DATABASE_USER: observe
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       DATABASE_NAME: observe
+      DATABASE_SCHEMA: ${DATABASE_SCHEMA:-observe}
       RETENTION_DAYS: ${RETENTION_DAYS:-14}
       AGGREGATE_RETENTION_DAYS: ${AGGREGATE_RETENTION_DAYS:-90}
-      UPDATE_CHECK: ${UPDATE_CHECK:-true}
-      AUTH_PASSWORD: ${AUTH_PASSWORD:-}
+      TRUST_PROXY: ${TRUST_PROXY:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      OBSERVE_ENDPOINT: http://127.0.0.1:3000
+      INGEST_REQUESTS_PER_MINUTE: ${INGEST_REQUESTS_PER_MINUTE:-120}
+      TELEMETRY_REDACT_KEYS: ${TELEMETRY_REDACT_KEYS:-}
+      COUNTRY: ${COUNTRY:-}
+      APP_TIMEZONE: ${APP_TIMEZONE:-UTC}
+      WEEKLY_EMAIL_WORKER_ENABLED: ${WEEKLY_EMAIL_WORKER_ENABLED:-true}
+      OBSERVE_DASHBOARD_URL: ${OBSERVE_DASHBOARD_URL:-}
+      MAILER_SMTP_HOST: ${MAILER_SMTP_HOST:-}
+      MAILER_SMTP_PORT: ${MAILER_SMTP_PORT:-587}
+      MAILER_SMTP_USERNAME: ${MAILER_SMTP_USERNAME:-}
+      MAILER_SMTP_PASSWORD: ${MAILER_SMTP_PASSWORD:-}
+      MAILER_FROM: ${MAILER_FROM:-}
     ports:
-      - '${OBSERVE_PORT:-3000}:3000'
+      - '${OBSERVE_BIND_ADDRESS:-127.0.0.1}:${OBSERVE_PORT:-4500}:3000'
 
 volumes:
   postgres-data:

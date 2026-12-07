@@ -19,6 +19,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { RequirePermission } from '../../auth/http/permission.decorator.js';
 import { decodeTextCursor, type Page } from '../../telemetry/common/cursor.js';
 import { DEFAULT_PAGE_SIZE } from '../../telemetry/common/query.dto.js';
 import { resolveWindow } from '../../telemetry/common/time-window.js';
@@ -37,6 +38,7 @@ import { ApplicationsService } from './applications.service.js';
 
 /** `:project` is the project id or slug. Each application is a separate Nest service. */
 @ApiTags('applications')
+@RequirePermission('telemetry.read')
 @Controller('projects/:project/applications')
 export class ApplicationsController {
   constructor(
@@ -76,6 +78,7 @@ export class ApplicationsController {
     return this.applications.get(id, applicationId);
   }
 
+  @RequirePermission('projects.manage')
   @Post()
   @ApiOperation({
     operationId: 'createApplication',
@@ -95,6 +98,7 @@ export class ApplicationsController {
     return this.applications.create(id, body);
   }
 
+  @RequirePermission('projects.manage')
   @Patch(':applicationId')
   @ApiOperation({
     operationId: 'updateApplication',
@@ -112,6 +116,7 @@ export class ApplicationsController {
     return this.applications.update(id, applicationId, body);
   }
 
+  @RequirePermission('projects.manage')
   @Delete(':applicationId')
   @HttpCode(204)
   @ApiOperation({

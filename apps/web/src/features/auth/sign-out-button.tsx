@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { logoutMutation, sessionQueryOptions } from './queries';
 
-/** Signs this browser out; only shown when the collector asks for a password. */
+/** Revoke this browser’s individual user session. */
 export function SignOutButton() {
   const { data: session } = useQuery(sessionQueryOptions());
   const queryClient = useQueryClient();
@@ -14,14 +14,10 @@ export function SignOutButton() {
   const logout = useMutation({
     ...logoutMutation(),
     onSuccess: async () => {
-      queryClient.setQueryData(sessionQueryOptions().queryKey, {
-        enabled: true,
-        authenticated: false,
-      });
-      // Leave the page first, so its queries don't refetch into a 401; then nothing seen
-      // while signed in stays in memory.
-      await navigate(paths.login, { replace: true });
+      // Cancel and clear before navigation: clearing afterwards can cancel the login loader.
+      await queryClient.cancelQueries();
       queryClient.clear();
+      await navigate(paths.login, { replace: true });
     },
     onError: () => toast.error('Could not sign out'),
   });

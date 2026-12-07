@@ -18,7 +18,9 @@ class FakeTelemetryWriter extends TelemetryWriter {
 }
 
 const config = (retentionDays: number) =>
-  ({ get: () => retentionDays }) as unknown as ConfigService<Env, true>;
+  ({
+    get: (key: string) => (key === 'RETENTION_DAYS' ? retentionDays : ''),
+  }) as unknown as ConfigService<Env, true>;
 
 const NOW = new Date('2026-10-30T12:00:00Z');
 const DAY = 86_400_000;
@@ -100,5 +102,47 @@ describe('IngestTelemetryUseCase', () => {
     await expect(useCase.execute(APP, { serviceId: 'svc' })).rejects.toThrow(
       'db down',
     );
+  });
+});
+
+describe('telemetry secrets at the persistence boundary', () => {
+  it('redacts captured requests and forwarded log secrets without mutating the batch', async () => {
+    const writer = new FakeTelemetryWriter();
+    const useCase = new IngestTelemetryUseCase(writer, config(14));
+    const now = new Date();
+    const batch: WireTelemetryBatch = {
+      serviceId: 'svc',
+      snapshots: [
+        {
+          ...requestAt(now),
+          rq: {
+            headers: {
+              Authorization: 'raw-auth-secret',
+              Cookie: 'raw-cookie-secret',
+            },
+            body: { password: 'raw-password-secret' },
+          },
+        },
+      ],
+      logs: [
+        {
+          timestamp: now.getTime(),
+          text: 'request Authorization: Bearer raw-log-secret',
+          attributes: { api_key: 'raw-api-key-secret' },
+        },
+      ],
+    };
+    await useCase.execute(APP, batch);
+    const stored = JSON.stringify(writer.batches);
+    for (const secret of [
+      'raw-auth-secret',
+      'raw-cookie-secret',
+      'raw-password-secret',
+      'raw-log-secret',
+      'raw-api-key-secret',
+    ])
+      expect(stored).not.toContain(secret);
+    expect(stored).toContain('[REDACTED]');
+    expect(JSON.stringify(batch)).toContain('raw-password-secret');
   });
 });

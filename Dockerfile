@@ -3,13 +3,17 @@
 # One image for the whole app: the NestJS API, which also serves the built dashboard.
 #   docker build -t unofficial-selfhosted-nestjs-observe .
 
-ARG NODE_VERSION=24
+ARG NODE_VERSION=26.13.0
+ARG PNPM_VERSION=12.17.0
+
+FROM ghcr.io/pnpm/pnpm:${PNPM_VERSION}-alpine AS pnpm-source
 
 # ---- base: Node + pnpm ---------------------------------------------------------------
 FROM node:${NODE_VERSION}-alpine AS base
 ENV PNPM_HOME=/pnpm \
     PATH=/pnpm:$PATH
-RUN corepack enable
+COPY --from=pnpm-source /opt/pnpm /opt/pnpm
+RUN for bin in pnpm pn pnpx pnx; do ln -s "/opt/pnpm/$bin" "/usr/local/bin/$bin"; done
 WORKDIR /repo
 
 # ---- build: install, compile api + web, keep only what runs -------------------------

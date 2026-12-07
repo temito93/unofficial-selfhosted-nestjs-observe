@@ -1,4 +1,6 @@
+import type { ConfigService } from '@nestjs/config';
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { Env } from '../../config/env.js';
 import type { ProfileUpload } from '../domain/telemetry.js';
 import { IngestProfilesUseCase } from './ingest-profiles.use-case.js';
 import { ProfileWriter } from './ports.js';
@@ -11,6 +13,8 @@ class FakeProfileWriter extends ProfileWriter {
   }
 }
 
+const config = { get: () => '' } as unknown as ConfigService<Env, true>;
+
 const APP = '0192b8c2-1a2b-7c3d-8e4f-123456789abc';
 
 describe('IngestProfilesUseCase', () => {
@@ -19,7 +23,7 @@ describe('IngestProfilesUseCase', () => {
 
   beforeEach(() => {
     writer = new FakeProfileWriter();
-    useCase = new IngestProfilesUseCase(writer);
+    useCase = new IngestProfilesUseCase(writer, config);
   });
 
   it('does not write anything for an empty upload', async () => {
@@ -54,5 +58,19 @@ describe('IngestProfilesUseCase', () => {
       serviceNode: null,
       sampleRateHz: null,
     });
+  });
+});
+
+describe('profile secrets', () => {
+  it('redacts structured profile secrets before writing', async () => {
+    const writer = new FakeProfileWriter();
+    const useCase = new IngestProfilesUseCase(writer, config);
+    await useCase.execute(APP, {
+      windows: [{ password: 'raw-profile-secret', samples: [1, 2] }],
+    });
+    expect(JSON.stringify(writer.uploads)).not.toContain('raw-profile-secret');
+    expect(writer.uploads[0].windows).toEqual([
+      { password: '[REDACTED]', samples: [1, 2] },
+    ]);
   });
 });

@@ -14,6 +14,7 @@ import {
   ApiParam,
   ApiTags,
 } from '@nestjs/swagger';
+import { RequirePermission } from '../../auth/http/permission.decorator.js';
 import { ScopeResolver } from '../common/scope.js';
 import { resolveWindow } from '../common/time-window.js';
 import { DEFAULT_RELEASE_WINDOW } from './release-comparison.js';
@@ -32,6 +33,7 @@ import { ReleasesRepository } from './releases.repository.js';
 
 /** Releases (ADR 0006). Markers live under their own path so no version shadows them. */
 @ApiTags('releases')
+@RequirePermission('telemetry.read')
 @Controller()
 export class ReleasesController {
   constructor(

@@ -11,7 +11,6 @@ import { releaseHandlers } from './handlers/releases';
 import { selfObserveHandlers } from './handlers/self-observe';
 import { spanHandlers } from './handlers/spans';
 import { telemetryHandlers } from './handlers/telemetry';
-import { updateHandlers } from './handlers/updates';
 import { catchUp } from './store';
 
 export { DemoBanner } from './demo-banner';
@@ -24,7 +23,6 @@ export async function startDemo(): Promise<void> {
     ...mapHandlers,
     ...releaseHandlers,
     ...managementHandlers,
-    ...updateHandlers,
     ...selfObserveHandlers,
     ...authHandlers,
   );

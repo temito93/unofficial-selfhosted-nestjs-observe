@@ -5,6 +5,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { RequirePermission } from '../auth/http/permission.decorator.js';
 import { SelfObserve } from './application/self-observe.service.js';
 import {
   SelfObserveStatusDto,
@@ -12,6 +13,7 @@ import {
 } from './self-observe.dto.js';
 
 @ApiTags('self-observe')
+@RequirePermission('collector.manage')
 @Controller('self-observe')
 export class SelfObserveController {
   constructor(private readonly selfObserve: SelfObserve) {}

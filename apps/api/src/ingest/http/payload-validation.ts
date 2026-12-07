@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import type { ProfilesPayload } from '../application/ingest-profiles.use-case.js';
+import { jsonComplexityError } from '../domain/payload-limits.js';
 import type { WireTelemetryBatch } from '../domain/wire.js';
 
 const ARRAY_SECTIONS = [
@@ -40,6 +41,12 @@ export function parseTelemetryBatch(body: unknown): WireTelemetryBatch {
     ) {
       throw new BadRequestException(`${section} must be an array`);
     }
+    const items = body[section];
+    const limit = section === 'objectives' ? 100 : 5000;
+    if (Array.isArray(items) && items.length > limit)
+      throw new BadRequestException(
+        `${section} must contain at most ${limit} entries`,
+      );
   }
   if (
     body.runtime !== undefined &&
@@ -51,10 +58,14 @@ export function parseTelemetryBatch(body: unknown): WireTelemetryBatch {
   if (
     body.serviceVersion !== undefined &&
     body.serviceVersion !== null &&
-    typeof body.serviceVersion !== 'string'
+    (typeof body.serviceVersion !== 'string' || body.serviceVersion.length > 50)
   ) {
-    throw new BadRequestException('serviceVersion must be a string');
+    throw new BadRequestException(
+      'serviceVersion must be a string of at most 50 characters',
+    );
   }
+  const complexityError = jsonComplexityError(body);
+  if (complexityError) throw new BadRequestException(complexityError);
   return body as unknown as WireTelemetryBatch;
 }
 
@@ -63,6 +74,8 @@ export function parseProfilesPayload(body: unknown): ProfilesPayload {
     throw new BadRequestException('Body must be a JSON object');
   if (!Array.isArray(body.windows))
     throw new BadRequestException('windows must be an array');
+  const complexityError = jsonComplexityError(body);
+  if (complexityError) throw new BadRequestException(complexityError);
   return {
     serviceNode: body.serviceNode,
     sampleRateHz: body.sampleRateHz,

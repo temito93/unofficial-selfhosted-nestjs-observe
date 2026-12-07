@@ -8,8 +8,10 @@ export const paths = {
   storage: '/storage',
   /** Settings of the whole collector (update check, self-observe, sign-in). */
   instanceSettings: '/settings',
-  /** Password sign-in, when the collector has AUTH_PASSWORD set; `?next=` path to return to. */
+  /** Individual user sign-in; `?next=` path to return to. */
   login: '/login',
+  changePassword: '/change-password',
+  consoleUsers: '/admin/users',
   project,
   applications: (p: string) => `${project(p)}/applications`,
   /** Operations table. */

@@ -9,7 +9,6 @@ import {
   Res,
 } from '@nestjs/common';
 import {
-  ApiConflictResponse,
   ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
@@ -18,13 +17,20 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
+import { consoleUserDto } from '../../users/http/users.dto.js';
 import { Auth } from '../application/auth.service.js';
+import type { UserSession } from '../domain/user-session.js';
 import {
   AuthSettingsDto,
   AuthStatusDto,
+  ChangePasswordDto,
   LoginDto,
   UpdateAuthSettingsDto,
 } from './auth.dto.js';
+import {
+  CurrentConsoleSession,
+  RequirePermission,
+} from './permission.decorator.js';
 import { Public } from './public.decorator.js';
 import {
   clearSessionCookie,
@@ -33,77 +39,73 @@ import {
 } from './session-cookie.js';
 
 @ApiTags('auth')
+@RequirePermission('collector.manage')
 @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: Auth) {}
-
   @Public()
   @Get('session')
   @ApiOperation({
     operationId: 'getSession',
-    summary:
-      'Whether sign-in is required, and whether this request is signed in',
+    summary: 'Current console user and bootstrap state',
   })
   @ApiOkResponse({ type: AuthStatusDto })
-  session(@Req() request: Request): Promise<AuthStatusDto> {
-    return this.auth.status(sessionToken(request));
+  async session(@Req() request: Request): Promise<AuthStatusDto> {
+    const status = await this.auth.status(sessionToken(request));
+    return {
+      ...status,
+      user: status.user ? consoleUserDto(status.user) : null,
+    };
   }
-
   @Public()
   @Post('login')
   @HttpCode(204)
   @ApiOperation({
     operationId: 'login',
-    summary: 'Sign in with the collector password',
-    description:
-      'Sets the HttpOnly session cookie. After 10 wrong passwords in 15 minutes from one ' +
-      'address, sign-in is refused (429) until the window ends.',
+    summary: 'Sign in with an individual account',
   })
   @ApiNoContentResponse()
-  @ApiUnauthorizedResponse({ description: 'Wrong password' })
+  @ApiUnauthorizedResponse({ description: 'Invalid email or password' })
   @ApiTooManyRequestsResponse({ description: 'Too many failed sign-ins' })
-  @ApiConflictResponse({ description: 'AUTH_PASSWORD is not set' })
   async login(
     @Body() body: LoginDto,
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<void> {
-    const session = await this.auth.login(
-      body.password,
-      request.ip ?? 'unknown',
+    setSessionCookie(
+      request,
+      response,
+      await this.auth.login(body.email, body.password, request.ip ?? 'unknown'),
     );
-    setSessionCookie(request, response, session);
   }
-
   @Public()
   @Post('logout')
   @HttpCode(204)
-  @ApiOperation({ operationId: 'logout', summary: 'Sign out this browser' })
+  @ApiOperation({
+    operationId: 'logout',
+    summary: 'Revoke this browser session',
+  })
   @ApiNoContentResponse()
-  logout(
+  async logout(
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
-  ): void {
+  ): Promise<void> {
+    await this.auth.logout(sessionToken(request));
     clearSessionCookie(request, response);
   }
-
   @Get('settings')
   @ApiOperation({
     operationId: 'getAuthSettings',
-    summary: 'Session lifetime',
+    summary: 'Global session lifetime',
   })
   @ApiOkResponse({ type: AuthSettingsDto })
   settings(): Promise<AuthSettingsDto> {
     return this.auth.settings();
   }
-
   @Patch('settings')
   @ApiOperation({
     operationId: 'updateAuthSettings',
-    summary: 'Change the session lifetime',
-    description:
-      'Applies to existing sessions too: a shorter lifetime signs out the older ones. The ' +
-      "browser cookie's own expiry is set at sign-in, so a longer lifetime counts from the next one.",
+    summary: 'Change the global session lifetime',
   })
   @ApiOkResponse({ type: AuthSettingsDto })
   updateSettings(
@@ -111,21 +113,35 @@ export class AuthController {
   ): Promise<AuthSettingsDto> {
     return this.auth.setSessionDays(body.sessionDays);
   }
-
+  @RequirePermission('self')
   @Post('sessions/revoke')
   @HttpCode(204)
   @ApiOperation({
     operationId: 'signOutEverywhere',
-    summary: 'Sign out every other browser',
-    description:
-      'Rotates the signing secret, which ends every session, and signs this browser in again.',
+    summary: 'Revoke your other browser sessions',
   })
   @ApiNoContentResponse()
-  @ApiConflictResponse({ description: 'AUTH_PASSWORD is not set' })
-  async signOutEverywhere(
-    @Req() request: Request,
-    @Res({ passthrough: true }) response: Response,
+  signOutEverywhere(
+    @CurrentConsoleSession() session: UserSession,
   ): Promise<void> {
-    setSessionCookie(request, response, await this.auth.signOutEverywhere());
+    return this.auth.signOutEverywhere(session);
+  }
+  @RequirePermission('self')
+  @Post('password')
+  @HttpCode(204)
+  @ApiOperation({
+    operationId: 'changeOwnPassword',
+    summary: 'Change your password and revoke other sessions',
+  })
+  @ApiNoContentResponse()
+  changePassword(
+    @CurrentConsoleSession() session: UserSession,
+    @Body() body: ChangePasswordDto,
+  ): Promise<void> {
+    return this.auth.changePassword(
+      session,
+      body.currentPassword,
+      body.newPassword,
+    );
   }
 }

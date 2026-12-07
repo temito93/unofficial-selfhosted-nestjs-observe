@@ -54,3 +54,9 @@ until the restart stops the agent. The collector does not restart itself.
 - Credentials change on every start; another process can't reuse them.
 - Deleting the self project while self mode runs stops the reporting (the row's application becomes
   null) until the switch is turned on again and the collector restarted.
+
+## Fork hardening (2026-12-06)
+
+When `OBSERVE_ENDPOINT` is missing or empty, the collector now explicitly uses its own loopback
+address in every mode, including env credentials. It never delegates an omitted endpoint to the
+SDK hosted-collector default. An explicitly configured endpoint is preserved.

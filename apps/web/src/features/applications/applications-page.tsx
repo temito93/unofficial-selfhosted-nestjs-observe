@@ -29,6 +29,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { usePermission } from '@/features/auth/use-permission';
 import { ProjectTitle } from '@/features/projects/project-title';
 import type { ApplicationSummaryDto } from '@/lib/api/generated/api';
 import { paths } from '@/lib/paths';
@@ -65,6 +66,7 @@ type Dialog =
   | null;
 
 export function ApplicationsPage() {
+  const manage = usePermission('projects.manage');
   const scope = useScope();
   const { project } = scope;
   // When the data was fetched: the reference for "active".
@@ -127,7 +129,7 @@ export function ApplicationsPage() {
           My applications <CountBadge>{data.items.length}</CountBadge>
         </ProjectTitle>
         <PageActions>
-          {data.items.length > 0 ? (
+          {manage && data.items.length > 0 ? (
             <Button
               variant="inverse"
               size="xl"
@@ -141,16 +143,20 @@ export function ApplicationsPage() {
 
       {data.items.length === 0 ? (
         <EmptyState
-          title="Create your first application"
+          title={
+            manage ? 'Create your first application' : 'No applications yet'
+          }
           className="py-16"
           action={
-            <Button
-              variant="inverse"
-              size="xl"
-              onClick={() => setDialog({ kind: 'create' })}
-            >
-              <PlusIcon /> Create your first application
-            </Button>
+            manage ? (
+              <Button
+                variant="inverse"
+                size="xl"
+                onClick={() => setDialog({ kind: 'create' })}
+              >
+                <PlusIcon /> Create your first application
+              </Button>
+            ) : undefined
           }
         >
           An application is one Nest service. Creating it gives you the API key
@@ -265,24 +271,28 @@ export function ApplicationsPage() {
                               Open profiler
                             </ScopedLink>
                           </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onSelect={() => {
-                              update.reset();
-                              setDialog({ kind: 'edit', app });
-                            }}
-                          >
-                            Edit
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            variant="destructive"
-                            onSelect={() => {
-                              remove.reset();
-                              setDialog({ kind: 'delete', app });
-                            }}
-                          >
-                            Delete
-                          </DropdownMenuItem>
+                          {manage ? (
+                            <>
+                              <DropdownMenuItem
+                                onSelect={() => {
+                                  update.reset();
+                                  setDialog({ kind: 'edit', app });
+                                }}
+                              >
+                                Edit
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                variant="destructive"
+                                onSelect={() => {
+                                  remove.reset();
+                                  setDialog({ kind: 'delete', app });
+                                }}
+                              >
+                                Delete
+                              </DropdownMenuItem>
+                            </>
+                          ) : null}
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>

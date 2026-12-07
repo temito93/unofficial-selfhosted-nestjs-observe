@@ -2,81 +2,119 @@ import { Field, FormError } from '@/components/form';
 import { LogoMark } from '@/components/layout/logo-mark';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { paths } from '@/lib/paths';
+import {
+  useMutation,
+  useQueryClient,
+  useSuspenseQuery,
+} from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { safeNext } from './login-path';
 import { loginMutation, sessionQueryOptions } from './queries';
 
-/** Password sign-in, outside the app shell. */
 export function LoginPage() {
   const [search] = useSearchParams();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
+  const client = useQueryClient();
+  const { data: status } = useSuspenseQuery(sessionQueryOptions());
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const login = useMutation({
     ...loginMutation(),
     onSuccess: async () => {
-      // Drop what failed with 401 while signed out, then mark the session as live.
-      queryClient.clear();
-      queryClient.setQueryData(sessionQueryOptions().queryKey, {
-        enabled: true,
-        authenticated: true,
-      });
-      await navigate(safeNext(search.get('next')), { replace: true });
+      client.clear();
+      const session = await client.fetchQuery(sessionQueryOptions());
+      await navigate(
+        session.user?.mustChangePassword
+          ? paths.changePassword
+          : safeNext(search.get('next')),
+        { replace: true },
+      );
     },
     onError: () => setPassword(''),
   });
-
   return (
     <main className="grid min-h-svh place-items-center px-4 py-10">
       <div className="flex w-full max-w-sm flex-col gap-8">
         <div className="flex flex-col items-center gap-3 text-center">
           <LogoMark className="size-10" />
           <div>
-            <h1 className="text-xl font-semibold">Sign in</h1>
-            <p className="text-sm text-muted-foreground">
-              Enter the collector password to open the dashboard.
+            <h1 className="text-xl font-semibold">
+              {status.setupRequired ? 'Set up administrator access' : 'Sign in'}
+            </h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {status.setupRequired
+                ? 'The first Superadmin must be created by your database administrator.'
+                : 'Use your internal console account.'}
             </p>
           </div>
         </div>
-        <form
-          className="flex flex-col gap-5 rounded-xl border bg-card p-6"
-          onSubmit={(event) => {
-            event.preventDefault();
-            login.mutate(password);
-          }}
-        >
-          <Field
-            label="Password"
-            htmlFor="password"
-            hint={
-              <>
-                Set by <code className="font-mono">AUTH_PASSWORD</code> in the
-                collector's environment.
-              </>
-            }
+        {status.setupRequired ? (
+          <div className="rounded-xl border bg-card p-6 text-sm leading-relaxed">
+            <p>
+              Ask your database administrator to apply the first-Superadmin SQL
+              from the deployment instructions to this collector’s database.
+              There is no public registration or package-manager bootstrap
+              command.
+            </p>
+            <Button
+              className="mt-5"
+              variant="outline"
+              onClick={() =>
+                void client.invalidateQueries({
+                  queryKey: sessionQueryOptions().queryKey,
+                })
+              }
+            >
+              Check setup again
+            </Button>
+          </div>
+        ) : (
+          <form
+            className="flex flex-col gap-5 rounded-xl border bg-card p-6"
+            onSubmit={(e) => {
+              e.preventDefault();
+              login.mutate({ email, password });
+            }}
           >
-            <Input
-              id="password"
-              type="password"
-              autoComplete="current-password"
-              autoFocus
-              required
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-          </Field>
-          <FormError error={login.error} />
-          <Button
-            type="submit"
-            variant="inverse"
-            size="lg"
-            disabled={login.isPending || password === ''}
-          >
-            {login.isPending ? 'Signing in…' : 'Sign in'}
-          </Button>
-        </form>
+            <Field label="Email" htmlFor="email">
+              <Input
+                id="email"
+                type="email"
+                autoComplete="username"
+                autoFocus
+                required
+                maxLength={254}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </Field>
+            <Field label="Password" htmlFor="password">
+              <Input
+                id="password"
+                type="password"
+                autoComplete="current-password"
+                required
+                maxLength={1024}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </Field>
+            <FormError error={login.error} />
+            <Button
+              type="submit"
+              variant="inverse"
+              size="lg"
+              disabled={login.isPending || !email || !password}
+            >
+              {login.isPending ? 'Signing in…' : 'Sign in'}
+            </Button>
+            <p className="text-xs text-muted-foreground">
+              Need access or a password reset? Contact your Superadmin.
+            </p>
+          </form>
+        )}
       </div>
     </main>
   );

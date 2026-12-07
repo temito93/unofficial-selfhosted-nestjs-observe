@@ -1,6 +1,10 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { ConflictException, Inject, Injectable } from '@nestjs/common';
 import { sql } from 'kysely';
-import { KYSELY, type Db } from '../../database/database.types.js';
+import {
+  APPLICATION_SCOPED_TABLES,
+  KYSELY,
+  type Db,
+} from '../../database/database.types.js';
 import {
   encodeTextCursor,
   UUID_ID,
@@ -223,6 +227,30 @@ export class PostgresProjectsRepository extends ProjectsRepository {
         .forUpdate()
         .executeTakeFirst();
       if (!project) return null;
+      // Project lock prevents application creation via its FK. Application locks wait
+      // for in-flight ingest and stop new ingest until the empty-project decision commits.
+      const applications = await trx
+        .selectFrom('applications')
+        .select('id')
+        .where('project_id', '=', id)
+        .orderBy('id')
+        .forUpdate()
+        .execute();
+      const ids = applications.map((app) => app.id);
+      if (ids.length) {
+        for (const table of APPLICATION_SCOPED_TABLES) {
+          const { rows } =
+            await sql`select 1 from ${sql.table(table)} where application_id = any(${ids}::uuid[]) limit 1`.execute(
+              trx,
+            );
+          if (rows.length)
+            throw new ConflictException({
+              code: 'PROJECT_NOT_EMPTY',
+              message:
+                'This project contains telemetry and cannot be deleted. Only empty projects can be deleted.',
+            });
+        }
+      }
       const keys = await trx
         .selectFrom('api_keys')
         .select('key_id')

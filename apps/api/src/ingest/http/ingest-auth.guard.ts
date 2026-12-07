@@ -9,7 +9,7 @@ import type { Request } from 'express';
 import { ApiKeyAuthenticator } from '../../projects/api-keys/api-key-authenticator.js';
 import { SelfObserve } from '../../self-observe/application/self-observe.service.js';
 
-type IngestRequest = Request & {
+export type IngestRequest = Request & {
   applicationId?: string;
   /** Name of the application of an API key (not set for self-observe credentials). */
   applicationName?: string;

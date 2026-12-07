@@ -378,7 +378,69 @@ export interface AuthSettingsTable {
   session_secret: string;
 }
 
+export interface RateLimitBucketsTable {
+  bucket_key: string;
+  requests: number;
+  expires_at: Timestamp;
+}
+
+export interface ConsoleUsersTable {
+  id: Generated<string>;
+  email: string;
+  display_name: string;
+  password_hash: string;
+  role: 'superadmin' | 'admin' | 'viewer';
+  is_active: ColumnType<boolean, boolean | undefined, boolean>;
+  must_change_password: ColumnType<boolean, boolean | undefined, boolean>;
+  created_at: ColumnType<Date, Date | string | undefined, Date | string>;
+  updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
+}
+export interface UserSessionsTable {
+  token_hash: string;
+  user_id: string;
+  created_at: ColumnType<Date, Date | string | undefined, Date | string>;
+  expires_at: Timestamp;
+  revoked_at: Timestamp | null;
+}
+export interface UserAuditEventsTable {
+  id: Generated<string>;
+  actor_id: string | null;
+  target_user_id: string | null;
+  action: string;
+  created_at: ColumnType<Date, Date | string | undefined, Date | string>;
+}
+
+export interface WeeklyEmailSettingsTable {
+  id: Generated<number>;
+  recipients: string[];
+  updated_at: Generated<Date>;
+}
+export interface WeeklyEmailReportsTable {
+  id: Generated<string>;
+  period_key: string;
+  snapshot: Json;
+  created_at: Generated<Date>;
+}
+export interface WeeklyEmailDeliveriesTable {
+  id: Generated<string>;
+  report_id: string;
+  recipient: string;
+  status: Generated<string>;
+  attempts: Generated<number>;
+  claim_token: string | null;
+  claimed_at: Timestamp | null;
+  sent_at: Timestamp | null;
+  failure_code: string | null;
+  updated_at: Generated<Date>;
+}
 export interface Database {
+  weekly_email_settings: WeeklyEmailSettingsTable;
+  weekly_email_reports: WeeklyEmailReportsTable;
+  weekly_email_deliveries: WeeklyEmailDeliveriesTable;
+  users: ConsoleUsersTable;
+  user_sessions: UserSessionsTable;
+  user_audit_events: UserAuditEventsTable;
+  rate_limit_buckets: RateLimitBucketsTable;
   projects: ProjectsTable;
   applications: ApplicationsTable;
   api_keys: ApiKeysTable;

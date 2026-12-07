@@ -11,6 +11,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { RequirePermission } from '../../auth/http/permission.decorator.js';
 import { decodeCursor, NUMERIC_ID, type Page } from '../common/cursor.js';
 import { DEFAULT_PAGE_SIZE } from '../common/query.dto.js';
 import { ScopeResolver } from '../common/scope.js';
@@ -25,6 +26,7 @@ import {
 import { ErrorsRepository } from './errors.repository.js';
 
 @ApiTags('errors')
+@RequirePermission('telemetry.read')
 @Controller('errors')
 export class ErrorsController {
   constructor(

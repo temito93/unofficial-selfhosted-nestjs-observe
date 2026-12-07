@@ -12,7 +12,7 @@ import { ProjectsModule } from './projects/projects.module.js';
 import { SelfObserveSwitchModule } from './self-observe/self-observe.module.js';
 import { StorageModule } from './storage/storage.module.js';
 import { TelemetryModule } from './telemetry/telemetry.module.js';
-import { UpdatesModule } from './updates/updates.module.js';
+import { WeeklyEmailModule } from './weekly-email/weekly-email.module.js';
 
 @Module({
   imports: [
@@ -35,7 +35,7 @@ import { UpdatesModule } from './updates/updates.module.js';
     TelemetryModule,
     StorageModule,
     MaintenanceModule,
-    UpdatesModule,
+    WeeklyEmailModule,
   ],
   controllers: [HealthController],
 })

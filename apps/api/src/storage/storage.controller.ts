@@ -15,6 +15,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { RequirePermission } from '../auth/http/permission.decorator.js';
 import {
   CreateStoragePurgeDto,
   CreateStorageTrimDto,
@@ -36,6 +37,7 @@ const FREED_SPACE =
   'the OS, so the database shrinks partly until the partitions age out of RETENTION_DAYS.';
 
 @ApiTags('storage')
+@RequirePermission('projects.manage')
 @Controller()
 export class StorageController {
   constructor(private readonly storage: StorageService) {}

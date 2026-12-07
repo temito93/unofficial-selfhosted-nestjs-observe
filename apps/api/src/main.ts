@@ -7,6 +7,7 @@ import { AppModule } from './app.module.js';
 import { API_PREFIX, applyGlobalPrefix } from './app.setup.js';
 import type { Env } from './config/env.js';
 import { serveDashboard } from './dashboard.js';
+import { configureHttpSecurity } from './http-security.js';
 import { ObserveInstrument } from './observe.js';
 import { createOpenApiDocument } from './openapi/openapi.js';
 
@@ -23,11 +24,10 @@ async function bootstrap() {
 
   // Ingest routes keep the paths the agent expects; the query API lives under /api.
   applyGlobalPrefix(app);
-  // Any origin may call the API: the dashboard can be served from anywhere, and the
-  // ingest routes are authenticated by API key. Credentials let a dashboard on another
-  // port of the same site send its session cookie; SameSite=Lax keeps other sites from
-  // using it (ADR 0010).
-  app.enableCors({ origin: true, credentials: true });
+  configureHttpSecurity(app, {
+    TRUST_PROXY: config.get('TRUST_PROXY', { infer: true }),
+    CORS_ORIGINS: config.get('CORS_ORIGINS', { infer: true }),
+  });
   app.useGlobalPipes(
     new ValidationPipe({
       transform: true,

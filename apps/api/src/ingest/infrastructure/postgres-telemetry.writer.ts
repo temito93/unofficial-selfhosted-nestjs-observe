@@ -18,6 +18,7 @@ import type {
   ErrorOccurrence,
   TelemetryBatchRecord,
 } from '../domain/telemetry.js';
+import { lockApplicationForIngest } from './lock-application.js';
 import { UsageTally, upsertUsage } from './usage-tally.js';
 
 interface ErrorGroupDelta {
@@ -80,6 +81,7 @@ export class PostgresTelemetryWriter extends TelemetryWriter {
     await this.partitions.ensureDays(this.daysOf(batch));
     const usage = new UsageTally();
     await this.db.transaction().execute(async (trx) => {
+      await lockApplicationForIngest(trx, batch.applicationId);
       await this.insertExecutions(trx, batch, usage);
       await this.insertSignals(trx, batch, usage);
       await this.upsertRollups(trx, batch);
