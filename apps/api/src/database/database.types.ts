@@ -276,6 +276,11 @@ export interface ErrorGroupsTable {
   count: ColumnType<number, number, number>;
   first_seen_at: Timestamp;
   last_seen_at: Timestamp;
+  /** The sample's source context, version and execution (migration 0021), replaced with `stack`. */
+  code_frames: Json | null;
+  service_version: string | null;
+  sample_execution_id: string | null;
+  sample_trace_id: string | null;
 }
 
 export interface ErrorGroupCulpritsTable {

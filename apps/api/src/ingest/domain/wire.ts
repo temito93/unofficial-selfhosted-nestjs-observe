@@ -6,11 +6,29 @@
 export type Primitive = string | number | boolean;
 export type Tags = Record<string, Primitive>;
 
+/**
+ * Source around one in-app stack frame, read by the agent at throw time
+ * (`sourceContext`, on by default since 0.3.x). Bounded and validated by
+ * `code-frames.ts` before it is stored.
+ */
+export interface WireCodeFrame {
+  /** Path of the file the frame points at, as the agent resolved it. */
+  file: string;
+  /** 1-based line the frame points at: the line to highlight. */
+  line: number;
+  /** 1-based line number of `lines[0]`. */
+  firstLine: number;
+  /** Source lines `firstLine` through `firstLine + lines.length - 1`. */
+  lines: string[];
+}
+
 export interface WireError {
   cls?: string;
   message: string;
   stack?: string;
   tags?: Tags;
+  /** In-app frames of `stack` with the source around them, top of the stack first. */
+  codeFrames?: WireCodeFrame[];
 }
 
 export interface WireTraceNode {

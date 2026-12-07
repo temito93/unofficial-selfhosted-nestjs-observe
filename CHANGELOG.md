@@ -7,6 +7,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Code at the throw site.** Error details show the source the agent captured around each in-app
+  frame (`sourceContext` of `@nestjs/observe`): function, file, line and column, numbered lines and the
+  throwing line highlighted, with the stack trace kept below. Request and job errors show it too. The
+  collector bounds, validates and redacts it at ingest, and keeps it with the stack and release of the
+  same occurrence. Run the migrations (`0021-error-group-sample`) when upgrading.
+- **Copy agent prompt** on an error: a Markdown brief for a coding agent (error, release, stack, code,
+  and the trace's executions, spans and logs) copied to the clipboard, built only from what the collector
+  already returned.
+
 ## [1.3.1] - 2026-11-18
 
 ### Changed

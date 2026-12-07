@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../../config/env.js';
+import { limitCodeFrames } from '../domain/code-frames.js';
 import { redactSecrets } from '../domain/redact-secrets.js';
 import { mapTelemetryBatch } from '../domain/telemetry-batch.mapper.js';
 import type { WireIngestReply, WireTelemetryBatch } from '../domain/wire.js';
@@ -30,7 +31,8 @@ export class IngestTelemetryUseCase {
     const receivedAt = new Date();
     const record = mapTelemetryBatch(
       applicationId,
-      redactSecrets(batch, this.redactKeys),
+      // Source context is bounded first, so the redaction scans only what is kept.
+      redactSecrets(limitCodeFrames(batch), this.redactKeys),
       receivedAt,
       {
         notBefore: new Date(receivedAt.getTime() - this.retentionMs),

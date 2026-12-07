@@ -1,4 +1,5 @@
 import { UnprocessableEntityException } from '@nestjs/common';
+import { withSanitizedCodeFrames } from '../../ingest/domain/code-frames.js';
 import { jsonComplexityError } from '../../ingest/domain/payload-limits.js';
 import type { Primitive, WireError } from '../../ingest/domain/wire.js';
 import type { TraceSpanDto } from './common.dto.js';
@@ -32,12 +33,7 @@ function decodeNodes(nodes: unknown): TraceSpanDto[] {
     durationMs: num(node.d),
     startOffsetMs: num(node.so),
     tags: isRecord(node.t) ? (node.t as Record<string, Primitive>) : {},
-    error:
-      node.e === true
-        ? true
-        : isRecord(node.e)
-          ? (node.e as unknown as WireError)
-          : null,
+    error: node.e === true ? true : asWireError(node.e),
     children: decodeNodes(node.ch),
   }));
 }
@@ -46,6 +42,12 @@ export function asTags(value: unknown): Record<string, Primitive> {
   return isRecord(value) ? (value as Record<string, Primitive>) : {};
 }
 
+/**
+ * A stored error, with its source context bounded again: rows written before the
+ * collector sanitized `codeFrames` carry them as the agent sent them.
+ */
 export function asWireError(value: unknown): WireError | null {
-  return isRecord(value) ? (value as unknown as WireError) : null;
+  return isRecord(value)
+    ? withSanitizedCodeFrames(value as unknown as WireError)
+    : null;
 }

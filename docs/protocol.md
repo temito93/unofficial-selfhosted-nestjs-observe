@@ -116,7 +116,7 @@ Top level (`TELEMETRY_BATCH`):
 | `op` | operationId (e.g. `GET /orders/:id`)                                                 | string, required              |
 | `u`  | userId (empty = none; the collector keeps the first 255 characters)                  | string                        |
 | `tg` | tags                                                                                 | object                        |
-| `e`  | error `{ cls?, message, stack?, tags? }`                                             | object                        |
+| `e`  | error `{ cls?, message, stack?, tags?, codeFrames? }` (see Error below)              | object                        |
 | `rq` | captured request (headers/body, redacted)                                            | object                        |
 | `a`  | attributes `{ m: method, sc: statusCode, ou: originalUrl, dop: defaultOperationId }` | object                        |
 | `t`  | trace tree (TraceNode[])                                                             | array, required (may be `[]`) |
@@ -156,6 +156,41 @@ Top level (`TELEMETRY_BATCH`):
 
 Spans arrive as a **tree embedded in the operation**, not as flat spans with
 parent ids. Every operation is a complete trace.
+
+### Error
+
+The same object for `e` of a request, a job and a span. Its keys are not shortened.
+
+| Key          | Meaning                                                        | Type     |
+| ------------ | -------------------------------------------------------------- | -------- |
+| `cls`        | error class name                                               | string   |
+| `message`    | message (redacted by the agent)                                | string   |
+| `stack`      | V8 stack (redacted by the agent)                               | string   |
+| `tags`       | tags                                                           | object   |
+| `codeFrames` | source around the in-app frames of `stack`, top of stack first | object[] |
+
+`codeFrames` is the agent's `sourceContext` (0.3.x, on by default): for up to `maxFrames` in-app
+frames it reads `linesOfContext` lines either side of the frame's line, from the application's own
+files or a source map's `sourcesContent`, at throw time. Each item is
+`{ file, line, firstLine, lines }`: `line` is the 1-based line to highlight and `lines[0]` is line
+`firstLine`. It carries no function name or column; the dashboard takes those from the matching line of
+`stack` (same file and line) and leaves them out when none matches (the agent resolved the frame through
+a source map the stack text does not reflect).
+
+The collector never reads `file` from its own disk or fetches it: `codeFrames` are stored as sent,
+after this:
+
+- A malformed frame (no `file`, non-integer or non-positive `line`/`firstLine`, non-string `lines`,
+  or `line` outside the lines sent) is skipped; an error left without frames is stored without
+  `codeFrames`, as before source context existed. Nothing here makes the batch fail.
+- At most 20 frames and 50 lines either side of `line` (the agent's own hard limits), paths up to
+  1024 characters, lines cut at 500 characters (ending in ` …`), and 32 768 characters of source per
+  error; later frames are dropped.
+- Multi-line private key blocks are masked line by line, then every line goes through the same
+  secret redaction as the rest of the batch (`TELEMETRY_REDACT_KEYS` included).
+
+An error group keeps the `stack`, `codeFrames`, version and execution of its most recent occurrence
+together, so a group seen across releases never shows one release's stack with another's code.
 
 ### RuntimeMetrics
 

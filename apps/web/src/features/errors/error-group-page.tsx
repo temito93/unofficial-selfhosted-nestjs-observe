@@ -19,6 +19,7 @@ import {
   PanelHeader,
 } from '@/components/panel';
 import { ScopedLink } from '@/components/scoped-link';
+import { CodeFrameList } from '@/components/trace/code-frames';
 import {
   Table,
   TableBody,
@@ -30,6 +31,7 @@ import {
 import { useApplicationNames } from '@/features/applications/use-application-names';
 import { ProjectTitle } from '@/features/projects/project-title';
 import type { TimeBucketDto } from '@/lib/api/generated/api';
+import { describeCodeFrames } from '@/lib/code-frames';
 import { formatCount } from '@/lib/format';
 import { paths } from '@/lib/paths';
 import { useScope } from '@/lib/scope-hooks';
@@ -37,6 +39,7 @@ import { formatLongDate } from '@/lib/stats';
 import { cn } from '@/lib/utils';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router';
+import { CopyAgentPromptButton } from './copy-agent-prompt-button';
 import { errorGroupQueryOptions } from './queries';
 
 /** Occurrences per bucket: the group's timeline counts are its events. */
@@ -49,6 +52,13 @@ export function ErrorGroupPage() {
     errorGroupQueryOptions(errorId, scope),
   );
   const names = useApplicationNames();
+  const applicationName = names.get(group.applicationId) ?? null;
+  const frames = describeCodeFrames(group.stack, group.codeFrames);
+  const samplePath = group.sampleExecutionId
+    ? group.source === 'request'
+      ? paths.request(scope.project, group.sampleExecutionId)
+      : paths.job(scope.project, group.sampleExecutionId)
+    : null;
 
   return (
     <Page>
@@ -73,7 +83,10 @@ export function ErrorGroupPage() {
                 <SourceBadge source={group.source} />
               </KeyValue>
               <KeyValue label="Application">
-                {names.get(group.applicationId) ?? group.serviceId}
+                {applicationName ?? group.serviceId}
+              </KeyValue>
+              <KeyValue label="Latest release">
+                {group.serviceVersion ?? 'Not reported'}
               </KeyValue>
               <KeyValue label="First seen">
                 <RelativeTime iso={group.firstSeenAt} />
@@ -103,6 +116,58 @@ export function ErrorGroupPage() {
           </PanelBody>
         </Panel>
       </div>
+
+      <Panel>
+        <PanelHeader
+          title="Code"
+          aside={
+            <CopyAgentPromptButton
+              group={group}
+              project={scope.project}
+              applicationName={applicationName}
+            />
+          }
+        />
+        <PanelBody className="flex flex-col gap-4">
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Most recent occurrence
+            {group.serviceVersion ? (
+              <>
+                {' · release '}
+                <span className="font-mono text-foreground">
+                  {group.serviceVersion}
+                </span>
+              </>
+            ) : null}
+            {' · instance '}
+            <span className="font-mono text-foreground">{group.serviceId}</span>
+            {' · '}
+            <RelativeTime iso={group.lastSeenAt} />
+            {samplePath ? (
+              <>
+                {' · '}
+                <ScopedLink
+                  to={samplePath}
+                  className="text-primary hover:underline"
+                >
+                  View occurrence
+                </ScopedLink>
+              </>
+            ) : null}
+          </p>
+          {frames.length > 0 ? (
+            <CodeFrameList frames={frames} />
+          ) : (
+            <p className="rounded-xl border border-dashed px-4 py-6 text-sm text-muted-foreground">
+              No source code was captured for this occurrence. The agent
+              attaches it when <code className="font-mono">sourceContext</code>{' '}
+              is on and it can read the application's source files (or source
+              maps with <code className="font-mono">sourcesContent</code>).
+              {group.stack ? ' The stack trace below is still complete.' : ''}
+            </p>
+          )}
+        </PanelBody>
+      </Panel>
 
       {group.stack ? (
         <Panel>

@@ -166,6 +166,40 @@ describe('mapTelemetryBatch', () => {
         }),
       ]);
       expect(errors[0].fingerprint).toMatch(/^[0-9a-f]{40}$/);
+      // a payload without source context (agents before sourceContext) still maps
+      expect(errors[0].codeFrames).toBeNull();
+    });
+
+    it('keeps the source context with the stack and version that produced it', () => {
+      const codeFrames = [
+        {
+          file: '/app/src/users.service.ts',
+          line: 12,
+          firstLine: 10,
+          lines: ['a', 'b', 'throw new Error()', 'd'],
+        },
+      ];
+      const { requests, errors } = map({
+        serviceVersion: '1.4.2',
+        snapshots: [
+          snapshot({
+            e: {
+              cls: 'Error',
+              message: 'boom',
+              stack:
+                'Error: boom\n    at UsersService.find (/app/src/users.service.ts:12:11)',
+              codeFrames: [...codeFrames, { file: 42 } as never],
+            },
+          }),
+        ],
+      });
+      expect(errors[0]).toMatchObject({
+        stack:
+          'Error: boom\n    at UsersService.find (/app/src/users.service.ts:12:11)',
+        codeFrames,
+        serviceVersion: '1.4.2',
+        executionId: requests[0].id,
+      });
     });
 
     it('flattens traces into span rollups', () => {

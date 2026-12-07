@@ -5,7 +5,11 @@ import {
   getSchemaPath,
   type ApiPropertyOptions,
 } from '@nestjs/swagger';
-import type { Primitive, WireError } from '../../ingest/domain/wire.js';
+import type {
+  Primitive,
+  WireCodeFrame,
+  WireError,
+} from '../../ingest/domain/wire.js';
 
 /** Shared response DTOs. Classes (not interfaces) so they appear in the OpenAPI spec. */
 
@@ -45,6 +49,22 @@ export class TimeBucketDto {
   status5xx: number;
 }
 
+/**
+ * Source around one in-app stack frame, as captured by the agent at throw time
+ * (bounded and redacted by the collector). Function name and column are not sent:
+ * they are on the matching line of the error's `stack`.
+ */
+export class WireCodeFrameDto implements WireCodeFrame {
+  /** Path of the file the frame points at. */
+  file: string;
+  /** 1-based line the frame points at: the line to highlight. */
+  line: number;
+  /** 1-based line number of `lines[0]`. */
+  firstLine: number;
+  /** Source lines `firstLine` through `firstLine + lines.length - 1`. */
+  lines: string[];
+}
+
 /** Error as reported by the agent. */
 export class WireErrorDto implements WireError {
   /** Error class name. */
@@ -53,6 +73,9 @@ export class WireErrorDto implements WireError {
   stack?: string;
   @ApiPropertyOptional(TAGS_SCHEMA)
   tags?: Record<string, Primitive>;
+  /** In-app frames of `stack` with source around them, top of the stack first. */
+  @ApiPropertyOptional({ type: [WireCodeFrameDto] })
+  codeFrames?: WireCodeFrameDto[];
 }
 
 export const SPAN_ORIGINS = ['manual', 'auto'] as const;

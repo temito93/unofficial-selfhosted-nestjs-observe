@@ -5303,6 +5303,36 @@
           "nextCursor"
         ]
       },
+      "WireCodeFrameDto": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "Path of the file the frame points at."
+          },
+          "line": {
+            "type": "number",
+            "description": "1-based line the frame points at: the line to highlight."
+          },
+          "firstLine": {
+            "type": "number",
+            "description": "1-based line number of `lines[0]`."
+          },
+          "lines": {
+            "description": "Source lines `firstLine` through `firstLine + lines.length - 1`.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "file",
+          "line",
+          "firstLine",
+          "lines"
+        ]
+      },
       "WireErrorDto": {
         "type": "object",
         "properties": {
@@ -5320,6 +5350,13 @@
                   "type": "boolean"
                 }
               ]
+            }
+          },
+          "codeFrames": {
+            "description": "In-app frames of `stack` with source around them, top of the stack first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WireCodeFrameDto"
             }
           },
           "cls": {
@@ -5932,7 +5969,30 @@
           },
           "stack": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "Stack of the group's sample: its most recent occurrence (at `lastSeenAt`). The\nsample fields below all describe that one occurrence."
+          },
+          "codeFrames": {
+            "description": "Source around the in-app frames of `stack`, as captured by the agent for the\nsample; empty when it was not captured (or before the collector stored it).",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WireCodeFrameDto"
+            }
+          },
+          "serviceVersion": {
+            "type": "string",
+            "nullable": true,
+            "description": "Version (release) the sample ran; null when the agent reported none or it is unknown."
+          },
+          "sampleExecutionId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Request or job id of the sample; null for groups last sampled before it was recorded."
+          },
+          "sampleTraceId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Trace id of the sample; null for groups last sampled before it was recorded."
           },
           "timeline": {
             "type": "array",
@@ -5980,6 +6040,10 @@
           "source",
           "culprit",
           "stack",
+          "codeFrames",
+          "serviceVersion",
+          "sampleExecutionId",
+          "sampleTraceId",
           "timeline",
           "occurrences",
           "id",

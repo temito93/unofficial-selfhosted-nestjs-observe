@@ -158,7 +158,11 @@ self-observe switch and its application).
   every scoped table (rollups, error groups, services and versions included), as for a deleted one.
   `ProjectStorageDto.purging` lists the applications still being deleted.
 - Error fingerprint = sha1(source, class, normalized message, top stack frame without line/column), per
-  application. `error_groups.service_id` is the instance of the most recent occurrence.
+  application, so one group can span releases. `error_groups` keeps its sample, the most recent
+  occurrence, as one unit: `message`, `stack`, `code_frames` (the agent's source context, bounded by
+  `ingest/domain/code-frames.ts`), `service_version`, `service_id`, `sample_execution_id` and
+  `sample_trace_id` are replaced together under one condition (migration 0021; null for groups last
+  sampled before it). Each execution's own `error` jsonb keeps its own `codeFrames`.
   `error_groups.count` is all-time; `error_group_culprits` counts per operationId or `queue/name`.
 - Events older than `RETENTION_DAYS` or more than 1 day in the future are dropped at ingest.
 

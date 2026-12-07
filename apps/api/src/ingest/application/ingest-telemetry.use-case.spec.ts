@@ -146,3 +146,68 @@ describe('telemetry secrets at the persistence boundary', () => {
     expect(JSON.stringify(batch)).toContain('raw-password-secret');
   });
 });
+
+describe('source context at the persistence boundary', () => {
+  it('redacts secrets in code frames and keeps line numbering', async () => {
+    const writer = new FakeTelemetryWriter();
+    const useCase = new IngestTelemetryUseCase(writer, config(14));
+    const now = new Date();
+    const lines = [
+      "const apiKey = 'raw-code-api-key';",
+      'const pem = `',
+      '-----BEGIN PRIVATE KEY-----',
+      'raw-pem-body-secret',
+      '-----END PRIVATE KEY-----',
+      '`;',
+      "throw new Error('boom');",
+    ];
+    await useCase.execute(APP, {
+      serviceId: 'svc',
+      snapshots: [
+        {
+          ...requestAt(now),
+          e: {
+            message: 'boom',
+            stack: 'Error: boom\n    at f (/app/src/a.ts:7:7)',
+            codeFrames: [
+              { file: '/app/src/a.ts', line: 7, firstLine: 1, lines },
+            ],
+          },
+        },
+      ],
+    });
+    const [frame] = writer.batches[0].errors[0].codeFrames!;
+    const stored = JSON.stringify(writer.batches);
+    expect(stored).not.toContain('raw-code-api-key');
+    expect(stored).not.toContain('raw-pem-body-secret');
+    expect(frame.lines).toHaveLength(lines.length);
+    expect(frame.lines[6]).toBe("throw new Error('boom');");
+    expect(writer.batches[0].requests[0].error?.codeFrames?.[0].lines).toEqual(
+      frame.lines,
+    );
+  });
+
+  it('stores an error with oversized code frames instead of rejecting the batch', async () => {
+    const writer = new FakeTelemetryWriter();
+    const useCase = new IngestTelemetryUseCase(writer, config(14));
+    const frames = Array.from({ length: 50 }, (_, i) => ({
+      file: `/app/src/${i}.ts`,
+      line: 1,
+      firstLine: 1,
+      lines: ['x'.repeat(5000)],
+    }));
+    await useCase.execute(APP, {
+      serviceId: 'svc',
+      snapshots: [
+        {
+          ...requestAt(new Date()),
+          e: { message: 'boom', codeFrames: frames },
+        },
+      ],
+    });
+    const stored = writer.batches[0].errors[0].codeFrames!;
+    expect(stored.length).toBeGreaterThan(0);
+    expect(stored.length).toBeLessThanOrEqual(20);
+    expect(stored.every((f) => f.lines[0].length <= 500)).toBe(true);
+  });
+});

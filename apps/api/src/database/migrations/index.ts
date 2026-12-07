@@ -19,6 +19,7 @@ import { customSpans } from './0017-custom-spans.js';
 import { rateLimitBuckets } from './0018-rate-limit-buckets.js';
 import { consoleUsers } from './0019-console-users.js';
 import { weeklyEmail } from './0020-weekly-email.js';
+import { errorGroupSample } from './0021-error-group-sample.js';
 
 /**
  * All migrations, keyed by name. Names sort lexicographically, so keep the numeric
@@ -46,4 +47,5 @@ export const migrations: Record<string, Migration> = {
   '0018-rate-limit-buckets': rateLimitBuckets,
   '0019-console-users': consoleUsers,
   '0020-weekly-email': weeklyEmail,
+  '0021-error-group-sample': errorGroupSample,
 };

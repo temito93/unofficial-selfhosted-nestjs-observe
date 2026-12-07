@@ -5,7 +5,13 @@ import type {
   UserPresence,
   UserRollup,
 } from './rollups.js';
-import type { LogLevel, Tags, WireError, WireTraceNode } from './wire.js';
+import type {
+  LogLevel,
+  Tags,
+  WireCodeFrame,
+  WireError,
+  WireTraceNode,
+} from './wire.js';
 
 /**
  * Domain records produced from one telemetry batch. They are storage-agnostic:
@@ -129,6 +135,10 @@ export interface ErrorOccurrence {
   errorClass: string | null;
   message: string;
   stack: string | null;
+  /** Source around the in-app frames of this `stack`; null when not captured. */
+  codeFrames: WireCodeFrame[] | null;
+  /** Version of the execution that raised it: `stack` and `codeFrames` belong to it. */
+  serviceVersion: string | null;
   /** operationId for requests, `queue/name` for jobs */
   culprit: string;
   executionId: string;

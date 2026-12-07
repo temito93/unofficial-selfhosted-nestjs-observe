@@ -540,6 +540,11 @@ export const telemetryHandlers = [
     return {
       ...group,
       stack: def.stack,
+      codeFrames: def.codeFrames ?? [],
+      serviceVersion: def.serviceVersion ?? null,
+      sampleExecutionId:
+        occ.length > 0 ? newestFirst(occ)[0].executionId : null,
+      sampleTraceId: occ.length > 0 ? newestFirst(occ)[0].traceId : null,
       occurrences: newestFirst(occ)
         .slice(0, 50)
         .map((o) => ({

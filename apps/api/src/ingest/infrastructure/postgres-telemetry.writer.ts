@@ -14,21 +14,13 @@ import {
 } from '../../database/database.types.js';
 import { PartitionManager, utcDay } from '../../database/partition-manager.js';
 import { TelemetryWriter } from '../application/ports.js';
+import { errorGroupDeltas } from '../domain/error-group-deltas.js';
 import type {
   ErrorOccurrence,
   TelemetryBatchRecord,
 } from '../domain/telemetry.js';
 import { lockApplicationForIngest } from './lock-application.js';
 import { UsageTally, upsertUsage } from './usage-tally.js';
-
-interface ErrorGroupDelta {
-  fingerprint: string;
-  sample: ErrorOccurrence;
-  count: number;
-  firstSeenAt: Date;
-  lastSeenAt: Date;
-  culprits: Map<string, number>;
-}
 
 /** `<table>.<column> + excluded.<column>`, to add a batch's counts to a rollup row. */
 function added(table: string, column: string) {
@@ -487,36 +479,7 @@ export class PostgresTelemetryWriter extends TelemetryWriter {
   ) {
     if (errors.length === 0) return;
 
-    const deltas = new Map<string, ErrorGroupDelta>();
-    for (const error of errors) {
-      const key = error.fingerprint;
-      const delta = deltas.get(key);
-      if (!delta) {
-        deltas.set(key, {
-          fingerprint: error.fingerprint,
-          sample: error,
-          count: 1,
-          firstSeenAt: error.occurredAt,
-          lastSeenAt: error.occurredAt,
-          culprits: new Map([[error.culprit, 1]]),
-        });
-        continue;
-      }
-      delta.count++;
-      if (error.occurredAt < delta.firstSeenAt)
-        delta.firstSeenAt = error.occurredAt;
-      if (error.occurredAt > delta.lastSeenAt) {
-        delta.lastSeenAt = error.occurredAt;
-        delta.sample = error;
-      }
-      delta.culprits.set(
-        error.culprit,
-        (delta.culprits.get(error.culprit) ?? 0) + 1,
-      );
-    }
-    const ordered = [...deltas.entries()]
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-      .map(([, delta]) => delta);
+    const ordered = errorGroupDeltas(errors);
 
     const groups = await trx
       .insertInto('error_groups')
@@ -529,23 +492,35 @@ export class PostgresTelemetryWriter extends TelemetryWriter {
           error_class: d.sample.errorClass,
           message: toText(d.sample.message),
           stack: toText(d.sample.stack),
+          code_frames: toJson(d.sample.codeFrames),
+          service_version: d.sample.serviceVersion,
+          sample_execution_id: d.sample.executionId,
+          sample_trace_id: toText(d.sample.traceId),
           count: d.count,
           first_seen_at: d.firstSeenAt,
           last_seen_at: d.lastSeenAt,
         })),
       )
       .onConflict((oc) =>
-        oc.columns(['application_id', 'fingerprint']).doUpdateSet((eb) => ({
-          count: sql<number>`${eb.ref('error_groups.count')} + ${eb.ref('excluded.count')}`,
-          first_seen_at: sql<Date>`least(${eb.ref('error_groups.first_seen_at')}, ${eb.ref('excluded.first_seen_at')})`,
-          last_seen_at: sql<Date>`greatest(${eb.ref('error_groups.last_seen_at')}, ${eb.ref('excluded.last_seen_at')})`,
-          // keep the most recent message and stack as the group's sample
-          message: sql<string>`case when ${eb.ref('excluded.last_seen_at')} >= ${eb.ref('error_groups.last_seen_at')} then ${eb.ref('excluded.message')} else ${eb.ref('error_groups.message')} end`,
-          stack: sql<
-            string | null
-          >`case when ${eb.ref('excluded.last_seen_at')} >= ${eb.ref('error_groups.last_seen_at')} then ${eb.ref('excluded.stack')} else ${eb.ref('error_groups.stack')} end`,
-          service_id: sql<string>`case when ${eb.ref('excluded.last_seen_at')} >= ${eb.ref('error_groups.last_seen_at')} then ${eb.ref('excluded.service_id')} else ${eb.ref('error_groups.service_id')} end`,
-        })),
+        oc.columns(['application_id', 'fingerprint']).doUpdateSet((eb) => {
+          // Every sample column takes the incoming value under the same condition,
+          // so message, stack, source context, version and execution always describe
+          // one occurrence: a group spanning releases never mixes their code.
+          const ofLatest = <T>(column: string) =>
+            sql<T>`case when ${eb.ref('excluded.last_seen_at')} >= ${eb.ref('error_groups.last_seen_at')} then ${sql.ref(`excluded.${column}`)} else ${sql.ref(`error_groups.${column}`)} end`;
+          return {
+            count: sql<number>`${eb.ref('error_groups.count')} + ${eb.ref('excluded.count')}`,
+            first_seen_at: sql<Date>`least(${eb.ref('error_groups.first_seen_at')}, ${eb.ref('excluded.first_seen_at')})`,
+            last_seen_at: sql<Date>`greatest(${eb.ref('error_groups.last_seen_at')}, ${eb.ref('excluded.last_seen_at')})`,
+            message: ofLatest<string>('message'),
+            stack: ofLatest<string | null>('stack'),
+            code_frames: ofLatest<string | null>('code_frames'),
+            service_version: ofLatest<string | null>('service_version'),
+            sample_execution_id: ofLatest<string | null>('sample_execution_id'),
+            sample_trace_id: ofLatest<string | null>('sample_trace_id'),
+            service_id: ofLatest<string>('service_id'),
+          };
+        }),
       )
       .returning(['id', 'fingerprint'])
       .execute();

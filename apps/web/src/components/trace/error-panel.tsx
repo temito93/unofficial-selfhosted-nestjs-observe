@@ -1,11 +1,14 @@
 import { CodeBlock } from '@/components/data/code-block';
 import { RecordList } from '@/components/data/key-value';
 import { Panel, PanelBody, PanelHeader } from '@/components/panel';
+import { CodeFrameList } from '@/components/trace/code-frames';
 import type { WireErrorDto } from '@/lib/api/generated/api';
+import { describeCodeFrames } from '@/lib/code-frames';
 import { CircleAlertIcon } from 'lucide-react';
 
 /** Class, message and stack of a captured error, without a frame. */
 export function ErrorDetails({ error }: { error: WireErrorDto }) {
+  const frames = describeCodeFrames(error.stack, error.codeFrames);
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <p className="font-mono text-sm leading-relaxed break-words">
@@ -14,6 +17,7 @@ export function ErrorDetails({ error }: { error: WireErrorDto }) {
         ) : null}
         {error.message}
       </p>
+      {frames.length > 0 ? <CodeFrameList frames={frames} /> : null}
       {error.stack ? <CodeBlock>{error.stack}</CodeBlock> : null}
       {error.tags && Object.keys(error.tags).length > 0 ? (
         <RecordList record={error.tags} />

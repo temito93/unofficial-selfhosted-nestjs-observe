@@ -4,7 +4,11 @@
  * generated from these definitions in `store.ts`.
  */
 
-import type { ErrorSource, LogLevel } from '@/lib/api/generated/api';
+import type {
+  ErrorSource,
+  LogLevel,
+  WireCodeFrameDto,
+} from '@/lib/api/generated/api';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -109,6 +113,10 @@ export interface ErrorDef {
   stack: string;
   culprit: string;
   fingerprint: string;
+  /** Source context of the sample (`sourceContext`), matching `stack`. */
+  codeFrames?: WireCodeFrameDto[];
+  /** Release of the sample. */
+  serviceVersion?: string;
 }
 
 export const PROJECTS: ProjectDef[] = [
@@ -741,6 +749,45 @@ export const ERRORS: ErrorDef[] = [
     message: "Cannot read properties of undefined (reading 'price')",
     culprit: 'GET /catalog/insights',
     fingerprint: '5c03be81d9fa',
+    serviceVersion: '1.5.1',
+    codeFrames: [
+      {
+        file: 'src/catalog/catalog.service.ts',
+        line: 77,
+        firstLine: 72,
+        lines: [
+          '  private score(product: Product, history: Sale[]): number {',
+          '    const recent = history.filter((sale) => sale.productId === product.id);',
+          '    const last = recent.at(-1);',
+          '    const trend = recent.length > 1 ? recent.length / history.length : 0;',
+          '    const stock = product.stock > 0 ? 10 : 0;',
+          '    return trend * 100 + stock - last.price / 100;',
+          '  }',
+          '',
+          '  private label(score: number): InsightLabel {',
+          "    return score > 50 ? 'rising' : 'steady';",
+          '  }',
+        ],
+      },
+      {
+        file: 'src/catalog/catalog.service.ts',
+        line: 52,
+        firstLine: 47,
+        lines: [
+          '  async buildInsights(): Promise<Insight[]> {',
+          '    const [products, history] = await Promise.all([',
+          '      this.products.findAll(),',
+          '      this.sales.lastWeek(),',
+          '    ]);',
+          '    const scored = products.map((product) => this.score(product, history));',
+          '    return products',
+          '      .map((product, i) => ({ product, score: scored[i] }))',
+          '      .sort((a, b) => b.score - a.score)',
+          '      .map(({ product, score }) => ({ product, label: this.label(score) }));',
+          '  }',
+        ],
+      },
+    ],
     stack: stack(
       'TypeError',
       "Cannot read properties of undefined (reading 'price')",

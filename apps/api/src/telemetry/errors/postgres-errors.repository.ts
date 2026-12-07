@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { KYSELY, type Db } from '../../database/database.types.js';
+import { sanitizeCodeFrames } from '../../ingest/domain/code-frames.js';
 import { toPage, type KeysetCursor, type Page } from '../common/cursor.js';
 import { inApplications, type TelemetryScope } from '../common/scope.js';
 import {
@@ -159,6 +160,12 @@ export class PostgresErrorsRepository extends ErrorsRepository {
   ): Promise<ErrorGroupDetailDto | null> {
     const groupId = Number(id);
     const group = await this.groups(scope, window)
+      .select([
+        'g.code_frames',
+        'g.service_version',
+        'g.sample_execution_id',
+        'g.sample_trace_id',
+      ])
       .where('g.id', '=', groupId)
       .executeTakeFirst();
     if (!group) return null;
@@ -201,6 +208,10 @@ export class PostgresErrorsRepository extends ErrorsRepository {
 
     return Object.assign(toErrorGroup(group), {
       stack: group.stack,
+      codeFrames: sanitizeCodeFrames(group.code_frames) ?? [],
+      serviceVersion: group.service_version,
+      sampleExecutionId: group.sample_execution_id,
+      sampleTraceId: group.sample_trace_id,
       timeline: fillTimeline(
         window,
         step,

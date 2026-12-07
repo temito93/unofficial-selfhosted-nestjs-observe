@@ -90,3 +90,22 @@ describe('historical trace resource limits', () => {
     expect(span.methodName).toBe('leaf');
   });
 });
+
+describe('asWireError source context', () => {
+  it('bounds codeFrames of rows stored before ingest sanitized them', () => {
+    const lines = Array.from({ length: 400 }, (_, i) => `l${i + 1}`);
+    const error = asWireError({
+      message: 'boom',
+      codeFrames: [{ file: '/a.ts', line: 200, firstLine: 1, lines }, 'junk'],
+    });
+    expect(error?.codeFrames).toHaveLength(1);
+    expect(error?.codeFrames?.[0].lines).toHaveLength(101);
+  });
+
+  it('keeps an error without codeFrames as stored', () => {
+    expect(asWireError({ message: 'boom', stack: 's' })).toEqual({
+      message: 'boom',
+      stack: 's',
+    });
+  });
+});

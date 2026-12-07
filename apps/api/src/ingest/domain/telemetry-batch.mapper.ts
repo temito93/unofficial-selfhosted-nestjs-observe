@@ -1,3 +1,4 @@
+import { sanitizeCodeFrames } from './code-frames.js';
 import { customSpans } from './custom-spans.js';
 import { errorFingerprint } from './error-fingerprint.js';
 import {
@@ -217,6 +218,8 @@ function occurrence(
     errorClass,
     message: error.message,
     stack,
+    codeFrames: sanitizeCodeFrames(error.codeFrames),
+    serviceVersion: execution.serviceVersion,
     culprit,
     executionId: execution.id,
     traceId: execution.traceId,

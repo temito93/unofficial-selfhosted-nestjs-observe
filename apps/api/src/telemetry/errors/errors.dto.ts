@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
-import { TimeBucketDto } from '../common/common.dto.js';
+import { TimeBucketDto, WireCodeFrameDto } from '../common/common.dto.js';
 import { PageQueryDto, TimeRangeQueryDto } from '../common/query.dto.js';
 
 export const ERROR_SOURCES = ['request', 'job'] as const;
@@ -55,8 +55,27 @@ export class ErrorOccurrenceDto {
 }
 
 export class ErrorGroupDetailDto extends ErrorGroupDto {
+  /**
+   * Stack of the group's sample: its most recent occurrence (at `lastSeenAt`). The
+   * sample fields below all describe that one occurrence.
+   */
   @ApiProperty({ type: String, nullable: true })
   stack: string | null;
+  /**
+   * Source around the in-app frames of `stack`, as captured by the agent for the
+   * sample; empty when it was not captured (or before the collector stored it).
+   */
+  @ApiProperty({ type: [WireCodeFrameDto] })
+  codeFrames: WireCodeFrameDto[];
+  /** Version (release) the sample ran; null when the agent reported none or it is unknown. */
+  @ApiProperty({ type: String, nullable: true })
+  serviceVersion: string | null;
+  /** Request or job id of the sample; null for groups last sampled before it was recorded. */
+  @ApiProperty({ type: String, nullable: true })
+  sampleExecutionId: string | null;
+  /** Trace id of the sample; null for groups last sampled before it was recorded. */
+  @ApiProperty({ type: String, nullable: true })
+  sampleTraceId: string | null;
   @ApiProperty({ type: [TimeBucketDto] })
   timeline: TimeBucketDto[];
   /** Most recent occurrences in the time range. */
