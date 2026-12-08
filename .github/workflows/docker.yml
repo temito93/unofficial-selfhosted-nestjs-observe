@@ -6,10 +6,14 @@ on:
   workflow_dispatch:
     inputs:
       bump:
-        description: Semver bump
+        description: Semver bump (when version is not specified)
         type: choice
         options: [patch, minor, major]
         default: patch
+      version:
+        description: Exact version override (e.g. v1.2.0)
+        required: false
+        default: ''
 
 concurrency:
   group: docker-${{ github.ref }}
@@ -37,22 +41,49 @@ jobs:
       - id: version
         name: Compute next version
         env:
-          BUMP: ${{ github.event.inputs.bump || 'patch' }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_BUMP: ${{ github.event.inputs.bump }}
+          INPUT_VERSION: ${{ github.event.inputs.version }}
         run: |
           git fetch --tags --force
           latest=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)
-          if [ -z "$latest" ]; then
+          msg=$(git log -1 --pretty=%B)
+
+          if [ -n "$INPUT_VERSION" ]; then
+            if [[ ! "$INPUT_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Invalid version '$INPUT_VERSION' (expected vX.Y.Z)"
+              exit 1
+            fi
+            next="$INPUT_VERSION"
+          elif [[ "$msg" =~ \[v([0-9]+\.[0-9]+\.[0-9]+)\] ]]; then
+            next="v${BASH_REMATCH[1]}"
+          elif [ -z "$latest" ]; then
             next="v1.0.0"
           else
+            if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "$INPUT_BUMP" ]; then
+              bump="$INPUT_BUMP"
+            elif [[ "$msg" == *"[major]"* ]]; then
+              bump="major"
+            elif [[ "$msg" == *"[minor]"* ]]; then
+              bump="minor"
+            else
+              bump="patch"
+            fi
             ver="${latest#v}"
             IFS='.' read -r major minor patch <<< "$ver"
-            case "$BUMP" in
+            case "$bump" in
               major) major=$((major + 1)); minor=0; patch=0 ;;
               minor) minor=$((minor + 1)); patch=0 ;;
               *) patch=$((patch + 1)) ;;
             esac
             next="v${major}.${minor}.${patch}"
           fi
+
+          if git rev-parse -q --verify "refs/tags/$next" >/dev/null; then
+            echo "::error::Tag '$next' already exists"
+            exit 1
+          fi
+
           echo "tag=$next" >> "$GITHUB_OUTPUT"
           echo "Next version: $next (previous: ${latest:-none})"
 
