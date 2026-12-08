@@ -3,26 +3,28 @@ const compactFormat = new Intl.NumberFormat('en-US', {
   notation: 'compact',
   maximumFractionDigits: 1,
 });
-const dateTimeFormat = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-  hour12: false,
-});
-const timeFormat = new Intl.DateTimeFormat('en-US', {
-  hour: '2-digit',
-  minute: '2-digit',
-  hour12: false,
-});
-const preciseTimeFormat = new Intl.DateTimeFormat('en-US', {
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-  fractionalSecondDigits: 3,
-  hour12: false,
-});
+const dateTimeFormatters = new Map<string, Intl.DateTimeFormat>();
+const preciseDateTimeFormatters = new Map<string, Intl.DateTimeFormat>();
+const timeFormatters = new Map<string, Intl.DateTimeFormat>();
+const preciseTimeFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function getFormatter(
+  cache: Map<string, Intl.DateTimeFormat>,
+  timeZone: string | undefined,
+  options: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormat {
+  const key = timeZone ?? '';
+  let formatter = cache.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-US', {
+      ...options,
+      ...(timeZone ? { timeZone } : undefined),
+    });
+    cache.set(key, formatter);
+  }
+  return formatter;
+}
+
 const relativeFormat = new Intl.RelativeTimeFormat('en-US', {
   numeric: 'auto',
 });
@@ -115,27 +117,61 @@ export function formatLongDay(day: string): string {
   return longDayFormat.format(new Date(`${day}T00:00:00Z`));
 }
 
-export function formatDateTime(iso: string): string {
-  return dateTimeFormat.format(new Date(iso));
+export function formatDateTime(iso: string, timeZone?: string): string {
+  return getFormatter(dateTimeFormatters, timeZone, {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).format(new Date(iso));
+}
+
+export function formatPreciseDateTime(iso: string, timeZone?: string): string {
+  return getFormatter(preciseDateTimeFormatters, timeZone, {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    fractionalSecondDigits: 3,
+    hour12: false,
+  }).format(new Date(iso));
 }
 
 /**
  * With the year: the exact moment behind a relative time, in the browser's locale
  * (day/month order, 12 or 24-hour clock). `locale` is for tests.
  */
-export function formatFullDateTime(iso: string, locale?: string): string {
+export function formatFullDateTime(
+  iso: string,
+  locale?: string,
+  timeZone?: string,
+): string {
   return new Intl.DateTimeFormat(locale, {
     dateStyle: 'medium',
     timeStyle: 'medium',
+    ...(timeZone ? { timeZone } : undefined),
   }).format(new Date(iso));
 }
 
-export function formatTime(iso: string): string {
-  return timeFormat.format(new Date(iso));
+export function formatTime(iso: string, timeZone?: string): string {
+  return getFormatter(timeFormatters, timeZone, {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(new Date(iso));
 }
 
-export function formatPreciseTime(iso: string): string {
-  return preciseTimeFormat.format(new Date(iso));
+export function formatPreciseTime(iso: string, timeZone?: string): string {
+  return getFormatter(preciseTimeFormatters, timeZone, {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    fractionalSecondDigits: 3,
+    hour12: false,
+  }).format(new Date(iso));
 }
 
 export function formatRelative(iso: string, now = Date.now()): string {

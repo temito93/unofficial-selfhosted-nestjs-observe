@@ -21,6 +21,8 @@ async function bootstrap() {
   // Telemetry batches are gzip JSON up to ~16 MB. express.json inflates gzip/deflate
   // bodies by itself (inflate: true) based on Content-Encoding.
   app.useBodyParser('json', { limit: '20mb', inflate: true });
+  // Browser beacons: JSON sent as text/plain (no CORS preflight), at most 64 KB.
+  app.useBodyParser('text', { limit: '64kb', type: 'text/plain' });
 
   // Ingest routes keep the paths the agent expects; the query API lives under /api.
   applyGlobalPrefix(app);

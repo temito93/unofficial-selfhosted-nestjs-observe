@@ -47,6 +47,9 @@ export const SelfObserveModule = ObserveModule.forRootAsync({
         `http://127.0.0.1:${config.get('API_PORT', { infer: true })}`,
       serviceId: 'observe-api',
       forwardLogs: true,
+      // Code frames in TypeScript without src/ in the image: the agent maps each
+      // compiled frame through dist/**/*.js.map, which inline the original source.
+      sourceContext: { sourceMaps: true },
       http: {
         // Ingest from other applications is traced; only the collector's own batches
         // (sent with its own key) are not, or every flush would produce the next one.

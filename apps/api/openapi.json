@@ -431,6 +431,559 @@
         ]
       }
     },
+    "/api/projects/{project}/browser-apps": {
+      "get": {
+        "operationId": "listBrowserApps",
+        "parameters": [
+          {
+            "name": "project",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BrowserAppDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "summary": "Browser apps of a project",
+        "tags": [
+          "browser"
+        ]
+      },
+      "post": {
+        "operationId": "createBrowserApp",
+        "parameters": [
+          {
+            "name": "project",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBrowserAppDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrowserAppDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": ""
+          }
+        },
+        "summary": "Create a browser app with a new public key and its allowed origins",
+        "tags": [
+          "browser"
+        ]
+      }
+    },
+    "/api/projects/{project}/browser-apps/{appId}": {
+      "get": {
+        "operationId": "getBrowserApp",
+        "parameters": [
+          {
+            "name": "project",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "appId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrowserAppDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "summary": "One browser app",
+        "tags": [
+          "browser"
+        ]
+      },
+      "patch": {
+        "operationId": "updateBrowserApp",
+        "parameters": [
+          {
+            "name": "project",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "appId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateBrowserAppDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrowserAppDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": ""
+          },
+          "409": {
+            "description": ""
+          }
+        },
+        "summary": "Rename, change allowed origins or retention, enable or disable",
+        "tags": [
+          "browser"
+        ]
+      },
+      "delete": {
+        "operationId": "deleteBrowserApp",
+        "parameters": [
+          {
+            "name": "project",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "appId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "summary": "Delete a browser app and everything it sent",
+        "tags": [
+          "browser"
+        ]
+      }
+    },
+    "/api/projects/{project}/browser-apps/{appId}/rotate-key": {
+      "post": {
+        "operationId": "rotateBrowserAppKey",
+        "parameters": [
+          {
+            "name": "project",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "appId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrowserAppDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "summary": "Replace the public key; the old one is refused at once (401)",
+        "tags": [
+          "browser"
+        ]
+      }
+    },
+    "/api/projects/{project}/browser-apps/{appId}/overview": {
+      "get": {
+        "operationId": "getBrowserOverview",
+        "parameters": [
+          {
+            "name": "project",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "appId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "hours",
+            "required": false,
+            "in": "query",
+            "description": "Hours back from now (1–720, default 24).",
+            "schema": {
+              "minimum": 1,
+              "maximum": 720,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrowserOverviewDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "summary": "Views, sessions, errors, requests and p75 Web Vitals over the window",
+        "tags": [
+          "browser"
+        ]
+      }
+    },
+    "/api/projects/{project}/browser-apps/{appId}/routes": {
+      "get": {
+        "operationId": "listBrowserRoutes",
+        "parameters": [
+          {
+            "name": "project",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "appId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "hours",
+            "required": false,
+            "in": "query",
+            "description": "Hours back from now (1–720, default 24).",
+            "schema": {
+              "minimum": 1,
+              "maximum": 720,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BrowserRouteStatDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "summary": "Routes by views, with errors and p75 Web Vitals",
+        "tags": [
+          "browser"
+        ]
+      }
+    },
+    "/api/projects/{project}/browser-apps/{appId}/errors": {
+      "get": {
+        "operationId": "listBrowserErrorGroups",
+        "parameters": [
+          {
+            "name": "project",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "appId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "hours",
+            "required": false,
+            "in": "query",
+            "description": "Hours back from now (1–720, default 24).",
+            "schema": {
+              "minimum": 1,
+              "maximum": 720,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BrowserErrorGroupDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "summary": "Browser errors grouped by class, code and top functions",
+        "tags": [
+          "browser"
+        ]
+      }
+    },
+    "/api/projects/{project}/browser-apps/{appId}/errors/{fingerprint}": {
+      "get": {
+        "operationId": "listBrowserErrorOccurrences",
+        "parameters": [
+          {
+            "name": "project",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "appId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fingerprint",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "hours",
+            "required": false,
+            "in": "query",
+            "description": "Hours back from now (1–720, default 24).",
+            "schema": {
+              "minimum": 1,
+              "maximum": 720,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BrowserErrorOccurrenceDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "summary": "The latest occurrences of one browser error group",
+        "tags": [
+          "browser"
+        ]
+      }
+    },
+    "/api/projects/{project}/browser-apps/{appId}/requests": {
+      "get": {
+        "description": "The join: same trace id, and the backend request recorded this request span as its caller (tag trace.parent_span_id).",
+        "operationId": "listBrowserRequests",
+        "parameters": [
+          {
+            "name": "project",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "appId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "hours",
+            "required": false,
+            "in": "query",
+            "description": "Hours back from now (1–720, default 24).",
+            "schema": {
+              "minimum": 1,
+              "maximum": 720,
+              "type": "number"
+            }
+          },
+          {
+            "name": "failed",
+            "required": false,
+            "in": "query",
+            "description": "Only requests that failed: status ≥ 500 or no response.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "route",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 255,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BrowserRequestDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "summary": "Recent fetch/XHR requests, each joined to the backend request it reached",
+        "tags": [
+          "browser"
+        ]
+      }
+    },
     "/api/projects": {
       "get": {
         "operationId": "listProjects",
@@ -4365,6 +4918,442 @@
             "type": "boolean"
           }
         }
+      },
+      "BrowserAppDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "name": {
+            "type": "string"
+          },
+          "publicKey": {
+            "type": "string",
+            "description": "Public by design: goes in the page's bundle and only allows posting beacons."
+          },
+          "allowedOrigins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "retentionDays": {
+            "type": "number"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "lastSeenAt",
+          "name",
+          "publicKey",
+          "allowedOrigins",
+          "retentionDays",
+          "enabled",
+          "createdAt"
+        ]
+      },
+      "CreateBrowserAppDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "allowedOrigins": {
+            "description": "Exact origins allowed to post beacons with this app's public key (≤ 20).",
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "retentionDays": {
+            "type": "number",
+            "description": "Days views, requests and errors are kept (1–90, default 14).",
+            "minimum": 1,
+            "maximum": 90
+          }
+        },
+        "required": [
+          "name",
+          "allowedOrigins"
+        ]
+      },
+      "UpdateBrowserAppDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "allowedOrigins": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "retentionDays": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 90
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "False rejects every beacon with 403 (the SDK then stops sending)."
+          }
+        }
+      },
+      "BrowserVitalsDto": {
+        "type": "object",
+        "properties": {
+          "lcpMs": {
+            "type": "number",
+            "nullable": true
+          },
+          "inpMs": {
+            "type": "number",
+            "nullable": true
+          },
+          "cls": {
+            "type": "number",
+            "nullable": true
+          },
+          "fcpMs": {
+            "type": "number",
+            "nullable": true
+          },
+          "ttfbMs": {
+            "type": "number",
+            "nullable": true
+          },
+          "loadMs": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "lcpMs",
+          "inpMs",
+          "cls",
+          "fcpMs",
+          "ttfbMs",
+          "loadMs"
+        ]
+      },
+      "BrowserOverviewDto": {
+        "type": "object",
+        "properties": {
+          "views": {
+            "type": "number"
+          },
+          "sessions": {
+            "type": "number"
+          },
+          "errors": {
+            "type": "number"
+          },
+          "requests": {
+            "type": "number"
+          },
+          "failedRequests": {
+            "type": "number",
+            "description": "Requests with status ≥ 500 or no response."
+          },
+          "vitals": {
+            "$ref": "#/components/schemas/BrowserVitalsDto"
+          }
+        },
+        "required": [
+          "views",
+          "sessions",
+          "errors",
+          "requests",
+          "failedRequests",
+          "vitals"
+        ]
+      },
+      "BrowserRouteStatDto": {
+        "type": "object",
+        "properties": {
+          "route": {
+            "type": "string"
+          },
+          "views": {
+            "type": "number"
+          },
+          "errors": {
+            "type": "number"
+          },
+          "vitals": {
+            "$ref": "#/components/schemas/BrowserVitalsDto"
+          }
+        },
+        "required": [
+          "route",
+          "views",
+          "errors",
+          "vitals"
+        ]
+      },
+      "BrowserFrameDto": {
+        "type": "object",
+        "properties": {
+          "fn": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string",
+            "description": "Script path in the bundle (no origin, no query)."
+          },
+          "line": {
+            "type": "number"
+          },
+          "column": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "fn",
+          "path",
+          "line",
+          "column"
+        ]
+      },
+      "BrowserErrorGroupDto": {
+        "type": "object",
+        "properties": {
+          "route": {
+            "type": "string",
+            "nullable": true
+          },
+          "release": {
+            "type": "string",
+            "nullable": true
+          },
+          "frames": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BrowserFrameDto"
+            }
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "className": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string",
+            "description": "An error code, or \"Error details withheld\": raw messages are never stored."
+          },
+          "count": {
+            "type": "number"
+          },
+          "sessions": {
+            "type": "number"
+          },
+          "firstSeenAt": {
+            "type": "string"
+          },
+          "lastSeenAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "route",
+          "release",
+          "frames",
+          "fingerprint",
+          "className",
+          "message",
+          "count",
+          "sessions",
+          "firstSeenAt",
+          "lastSeenAt"
+        ]
+      },
+      "BrowserErrorOccurrenceDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "viewId": {
+            "type": "string",
+            "nullable": true
+          },
+          "route": {
+            "type": "string",
+            "nullable": true
+          },
+          "release": {
+            "type": "string",
+            "nullable": true
+          },
+          "environment": {
+            "type": "string",
+            "nullable": true
+          },
+          "browser": {
+            "type": "string",
+            "nullable": true
+          },
+          "os": {
+            "type": "string",
+            "nullable": true
+          },
+          "device": {
+            "type": "string",
+            "nullable": true
+          },
+          "frames": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BrowserFrameDto"
+            }
+          },
+          "occurredAt": {
+            "type": "string"
+          },
+          "handled": {
+            "type": "boolean"
+          },
+          "causes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "viewId",
+          "route",
+          "release",
+          "environment",
+          "browser",
+          "os",
+          "device",
+          "frames",
+          "occurredAt",
+          "handled",
+          "causes"
+        ]
+      },
+      "BrowserBackendLinkDto": {
+        "type": "object",
+        "properties": {
+          "applicationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Backend request id: the dashboard's request detail route.",
+            "format": "uuid"
+          },
+          "statusCode": {
+            "type": "number",
+            "nullable": true
+          },
+          "applicationName": {
+            "type": "string"
+          },
+          "operationId": {
+            "type": "string"
+          },
+          "durationMs": {
+            "type": "number"
+          },
+          "calledAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "applicationId",
+          "requestId",
+          "statusCode",
+          "applicationName",
+          "operationId",
+          "durationMs",
+          "calledAt"
+        ]
+      },
+      "BrowserRequestDto": {
+        "type": "object",
+        "properties": {
+          "viewId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "host": {
+            "type": "string",
+            "nullable": true
+          },
+          "statusCode": {
+            "type": "number",
+            "nullable": true
+          },
+          "backend": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BrowserBackendLinkDto"
+              }
+            ]
+          },
+          "spanId": {
+            "type": "string"
+          },
+          "traceId": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string"
+          },
+          "route": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "durationMs": {
+            "type": "number"
+          },
+          "propagated": {
+            "type": "boolean",
+            "description": "Whether it carried `traceparent` (only those can reach a backend trace)."
+          }
+        },
+        "required": [
+          "viewId",
+          "host",
+          "statusCode",
+          "spanId",
+          "traceId",
+          "startedAt",
+          "route",
+          "name",
+          "durationMs",
+          "propagated"
+        ]
       },
       "TimeRange": {
         "type": "string",

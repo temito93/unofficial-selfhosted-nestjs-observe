@@ -39,6 +39,9 @@ export const paths = {
   map: (p: string) => `${project(p)}/map`,
   /** Versions and their before/after comparison; pass `{ release, releaseApp }` to expand one. */
   releases: (p: string) => `${project(p)}/releases`,
+  /** Web front ends (RUM) of the project. */
+  browser: (p: string) => `${project(p)}/browser`,
+  browserApp: (p: string, id: string) => `${project(p)}/browser/${enc(id)}`,
   errors: (p: string) => `${project(p)}/errors`,
   error: (p: string, id: string) => `${project(p)}/errors/${enc(id)}`,
   logs: (p: string) => `${project(p)}/logs`,

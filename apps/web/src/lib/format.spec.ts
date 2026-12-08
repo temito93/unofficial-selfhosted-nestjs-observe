@@ -9,6 +9,7 @@ import {
   formatLongDay,
   formatMegabytes,
   formatPercent,
+  formatPreciseDateTime,
   formatPreciseTime,
   formatRate,
   formatRelative,
@@ -120,8 +121,20 @@ describe('date formatting', () => {
 
   it('formats date-times in 24-hour time', () => {
     expect(formatDateTime(iso)).toBe('Oct 29, 16:05:09');
+    expect(formatPreciseDateTime(iso)).toBe('Oct 29, 16:05:09.042');
     expect(formatTime(iso)).toBe('16:05');
     expect(formatPreciseTime(iso)).toBe('16:05:09.042');
+  });
+
+  it('formats date-times in an explicit timezone', () => {
+    expect(formatDateTime(iso, 'UTC')).toBe('Oct 29, 16:05:09');
+    expect(formatDateTime(iso, 'Asia/Tbilisi')).toBe('Oct 29, 20:05:09');
+    expect(formatPreciseDateTime(iso, 'Asia/Tbilisi')).toBe(
+      'Oct 29, 20:05:09.042',
+    );
+    expect(formatFullDateTime(iso, 'en-GB', 'Asia/Tbilisi')).toBe(
+      '29 Oct 2026, 20:05:09',
+    );
   });
 
   it('formats full date-times in the given locale', () => {

@@ -102,6 +102,18 @@ export class Env {
   @Max(10000)
   INGEST_REQUESTS_PER_MINUTE: number = 120;
 
+  /** Browser beacons per browser app per minute, across all pods. */
+  @IsInt()
+  @Min(1)
+  @Max(100000)
+  BROWSER_REQUESTS_PER_MINUTE: number = 600;
+
+  /** Browser beacons per browser app and client IP per minute. */
+  @IsInt()
+  @Min(1)
+  @Max(10000)
+  BROWSER_REQUESTS_PER_CLIENT_PER_MINUTE: number = 30;
+
   /** Extra sensitive JSON keys (comma-separated), in addition to built-in secret names. */
   @IsString()
   TELEMETRY_REDACT_KEYS: string = '';

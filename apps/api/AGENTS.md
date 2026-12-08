@@ -2,7 +2,8 @@
 
 NestJS 12 (ESM, `nodenext`) collector and query API. It ingests `@nestjs/observe` batches into
 PostgreSQL and serves the dashboard's query API. Read the root [AGENTS.md](../../AGENTS.md),
-[docs/protocol.md](../../docs/protocol.md) and [docs/adr/0001-storage.md](../../docs/adr/0001-storage.md) first.
+[docs/protocol.md](../../docs/protocol.md), [docs/browser.md](../../docs/browser.md) and
+[docs/adr/0001-storage.md](../../docs/adr/0001-storage.md) first.
 
 ## Commands
 
@@ -23,23 +24,25 @@ Validated at boot by `src/config/env.ts` (class-validator). Loaded from `apps/ap
 real environment variables win. The migrate CLI (`src/database/migrate.ts`) uses the same schema.
 CORS accepts only the exact origins in `CORS_ORIGINS`, with credentials (the session cookie is `SameSite=Lax`). Forwarding headers are trusted only for explicit `TRUST_PROXY` IPs/CIDRs.
 
-| Variable                     | Default                 | Notes                                                     |
-| ---------------------------- | ----------------------- | --------------------------------------------------------- |
-| `TRUST_PROXY`                | (empty)                 | trusted proxy IPs/CIDRs; empty ignores forwarding headers |
-| `CORS_ORIGINS`               | `http://localhost:5173` | exact origins; empty disables cross-origin access         |
-| `INGEST_REQUESTS_PER_MINUTE` | `120`                   | shared per-application ingest budget across pods          |
-| `TELEMETRY_REDACT_KEYS`      | (empty)                 | extra sensitive keys in addition to built-in secret names |
-| `API_PORT`                   | `3000`                  |                                                           |
-| `DATABASE_HOST`              | `localhost`             |                                                           |
-| `DATABASE_PORT`              | `5432`                  |                                                           |
-| `DATABASE_USER`              | `observe`               |                                                           |
-| `DATABASE_PASSWORD`          | `observe`               |                                                           |
-| `DATABASE_SCHEMA`            | `observe`               | dedicated collector schema; public is not searched        |
-| `DATABASE_NAME`              | `observe`               |                                                           |
-| `DATABASE_POOL_MAX`          | `10`                    | pg pool size                                              |
-| `DATABASE_MIGRATE_ON_START`  | `true`                  | run pending migrations when the app boots                 |
-| `RETENTION_DAYS`             | `14`                    | daily partitions older than this are dropped              |
-| `AGGREGATE_RETENTION_DAYS`   | `90`                    | same for the rollups (min: RETENTION_DAYS)                |
+| Variable                                 | Default                 | Notes                                                     |
+| ---------------------------------------- | ----------------------- | --------------------------------------------------------- |
+| `TRUST_PROXY`                            | (empty)                 | trusted proxy IPs/CIDRs; empty ignores forwarding headers |
+| `CORS_ORIGINS`                           | `http://localhost:5173` | exact origins; empty disables cross-origin access         |
+| `INGEST_REQUESTS_PER_MINUTE`             | `120`                   | shared per-application ingest budget across pods          |
+| `BROWSER_REQUESTS_PER_MINUTE`            | `600`                   | browser beacons per browser app per minute                |
+| `BROWSER_REQUESTS_PER_CLIENT_PER_MINUTE` | `30`                    | browser beacons per browser app and client IP per minute  |
+| `TELEMETRY_REDACT_KEYS`                  | (empty)                 | extra sensitive keys in addition to built-in secret names |
+| `API_PORT`                               | `3000`                  |                                                           |
+| `DATABASE_HOST`                          | `localhost`             |                                                           |
+| `DATABASE_PORT`                          | `5432`                  |                                                           |
+| `DATABASE_USER`                          | `observe`               |                                                           |
+| `DATABASE_PASSWORD`                      | `observe`               |                                                           |
+| `DATABASE_SCHEMA`                        | `observe`               | dedicated collector schema; public is not searched        |
+| `DATABASE_NAME`                          | `observe`               |                                                           |
+| `DATABASE_POOL_MAX`                      | `10`                    | pg pool size                                              |
+| `DATABASE_MIGRATE_ON_START`              | `true`                  | run pending migrations when the app boots                 |
+| `RETENTION_DAYS`                         | `14`                    | daily partitions older than this are dropped              |
+| `AGGREGATE_RETENTION_DAYS`               | `90`                    | same for the rollups (min: RETENTION_DAYS)                |
 
 ## Layout
 

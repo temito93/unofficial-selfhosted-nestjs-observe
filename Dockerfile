@@ -1,23 +1,27 @@
 # syntax=docker/dockerfile:1
 
-# One image for the whole app: the NestJS API, which also serves the built dashboard.
+# One image for the whole app: the NestJS API (plus bundled dashboard) and a `migrator` target.
 #   docker build -t unofficial-selfhosted-nestjs-observe .
+#   docker build --target migrator -t unofficial-selfhosted-nestjs-observe-migrator .
 
 ARG NODE_VERSION=26.13.0
 ARG PNPM_VERSION=12.17.0
 
 FROM ghcr.io/pnpm/pnpm:${PNPM_VERSION}-alpine AS pnpm-source
 
-# ---- base: Node + pnpm ---------------------------------------------------------------
+# ---- base: Node + pnpm + RDS CA bundle --------------------------------------------------
 FROM node:${NODE_VERSION}-alpine AS base
 ENV PNPM_HOME=/pnpm \
     PATH=/pnpm:$PATH
 COPY --from=pnpm-source /opt/pnpm /opt/pnpm
 RUN for bin in pnpm pn pnpx pnx; do ln -s "/opt/pnpm/$bin" "/usr/local/bin/$bin"; done
+ADD https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem /etc/ssl/certs/rds-global-bundle.pem
+RUN chmod 0644 /etc/ssl/certs/rds-global-bundle.pem
+ENV NODE_EXTRA_CA_CERTS=/etc/ssl/certs/rds-global-bundle.pem
 WORKDIR /repo
 
-# ---- build: install, compile api + web, keep only what runs -------------------------
-FROM base AS build
+# ---- builder: install, compile api + web, stage production deploy ----------------------
+FROM base AS builder
 
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
@@ -32,25 +36,34 @@ RUN pnpm --filter api build \
  && VITE_API_URL= pnpm --filter web build
 
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
-    pnpm --filter api deploy --prod --legacy /out \
- && rm -rf /out/src /out/dist \
- && cp -r apps/api/dist /out/dist \
- && cp -r apps/web/dist /out/public
+    pnpm --filter api deploy --prod --legacy /deploy \
+ && rm -rf /deploy/src /deploy/dist \
+ && cp -r apps/api/dist /deploy/dist \
+ && cp -r apps/web/dist /deploy/public
 
-# ---- runtime ----------------------------------------------------------------------------
-FROM node:${NODE_VERSION}-alpine AS runtime
+# ---- migrator: one-shot Kysely migration job -------------------------------------------
+FROM builder AS migrator
+WORKDIR /repo/apps/api
+USER node
+CMD ["node", "dist/database/migrate.js"]
+
+# ---- runner: runtime image -------------------------------------------------------------
+FROM node:${NODE_VERSION}-alpine AS runner
 ENV NODE_ENV=production \
     API_PORT=3000 \
-    DASHBOARD_DIR=/app/public
+    DASHBOARD_DIR=/app/public \
+    DATABASE_MIGRATE_ON_START=false \
+    NODE_EXTRA_CA_CERTS=/etc/ssl/certs/rds-global-bundle.pem
 WORKDIR /app
 
-COPY --from=build /out/package.json ./
-COPY --from=build /out/node_modules ./node_modules
-COPY --from=build /out/dist ./dist
-COPY --from=build /out/public ./public
+COPY --from=base /etc/ssl/certs/rds-global-bundle.pem /etc/ssl/certs/rds-global-bundle.pem
+COPY --from=builder --chown=node:node /deploy/ .
 
 USER node
 EXPOSE 3000
-HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:' + process.env.API_PORT + '/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+HEALTHCHECK --interval=10s --timeout=5s --start-period=15s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:'+process.env.API_PORT+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+# No --enable-source-maps here: the self-observe agent maps frames itself
+# (sourceContext.sourceMaps) from dist/**/*.js.map, which inline the TypeScript
+# source, so src/ is not copied into the image.
 CMD ["node", "dist/main.js"]

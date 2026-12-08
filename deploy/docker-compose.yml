@@ -1,37 +1,65 @@
 name: observe
 
+x-database: &database
+  DATABASE_HOST: postgres
+  DATABASE_PORT: 5432
+  DATABASE_USER: ${DATABASE_USER:-observe}
+  DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+  DATABASE_NAME: ${DATABASE_NAME:-observe}
+  DATABASE_SCHEMA: ${DATABASE_SCHEMA:-observe}
+
 services:
   postgres:
     image: postgres:18.6-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: observe
+      POSTGRES_USER: ${DATABASE_USER:-observe}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
-      POSTGRES_DB: observe
+      POSTGRES_DB: ${DATABASE_NAME:-observe}
     volumes:
       - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrate:
+    image: unofficial-selfhosted-nestjs-observe-migrator:${OBSERVE_VERSION:-local}
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      target: migrator
+    environment:
+      <<: *database
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
 
   observe:
     image: unofficial-selfhosted-nestjs-observe:${OBSERVE_VERSION:-local}
     build:
       context: ..
       dockerfile: Dockerfile
+      target: runner
     restart: unless-stopped
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     environment:
-      DATABASE_HOST: postgres
-      DATABASE_PORT: 5432
-      DATABASE_USER: observe
-      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
-      DATABASE_NAME: observe
-      DATABASE_SCHEMA: ${DATABASE_SCHEMA:-observe}
+      <<: *database
+      DATABASE_MIGRATE_ON_START: 'false'
       RETENTION_DAYS: ${RETENTION_DAYS:-14}
       AGGREGATE_RETENTION_DAYS: ${AGGREGATE_RETENTION_DAYS:-90}
       TRUST_PROXY: ${TRUST_PROXY:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       OBSERVE_ENDPOINT: http://127.0.0.1:3000
       INGEST_REQUESTS_PER_MINUTE: ${INGEST_REQUESTS_PER_MINUTE:-120}
+      BROWSER_REQUESTS_PER_MINUTE: ${BROWSER_REQUESTS_PER_MINUTE:-600}
+      BROWSER_REQUESTS_PER_CLIENT_PER_MINUTE: ${BROWSER_REQUESTS_PER_CLIENT_PER_MINUTE:-30}
       TELEMETRY_REDACT_KEYS: ${TELEMETRY_REDACT_KEYS:-}
       COUNTRY: ${COUNTRY:-}
       APP_TIMEZONE: ${APP_TIMEZONE:-UTC}
@@ -44,6 +72,18 @@ services:
       MAILER_FROM: ${MAILER_FROM:-}
     ports:
       - '${OBSERVE_BIND_ADDRESS:-127.0.0.1}:${OBSERVE_PORT:-4500}:3000'
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:'+process.env.API_PORT+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
 
 volumes:
   postgres-data:

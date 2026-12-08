@@ -104,12 +104,15 @@ export function JobDetailPage() {
             <KeyValue label="Version">
               <VersionLink version={job.serviceVersion} />
             </KeyValue>
-            <KeyValue label="Enqueued at">{job.enqueuedAt ?? '-'}</KeyValue>
+            <KeyValue label="Enqueued at">
+              {job.enqueuedAt ? (
+                <RelativeTime iso={job.enqueuedAt} variant="full" />
+              ) : (
+                '-'
+              )}
+            </KeyValue>
             <KeyValue label="Started at">
-              {job.calledAt}
-              <span className="font-normal text-muted-foreground">
-                <RelativeTime iso={job.calledAt} />
-              </span>
+              <RelativeTime iso={job.calledAt} variant="full" />
             </KeyValue>
             <KeyValue label="Tags">
               {tagCount > 0 ? `${tagCount} captured` : '-'}

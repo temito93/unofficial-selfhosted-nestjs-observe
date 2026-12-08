@@ -8,6 +8,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { useTimezone } from '@/features/timezone/timezone-context';
 import type { ReleaseSummaryDto } from '@/lib/api/generated/api';
 import { formatDateTime } from '@/lib/format';
 import type { ReactNode } from 'react';
@@ -39,6 +40,9 @@ export function ReleaseTable({
   highlight: string | undefined;
   footer: ReactNode;
 }) {
+  const {
+    state: { timeZone },
+  } = useTimezone();
   return (
     <TableFrame footer={footer}>
       <Table>
@@ -73,17 +77,17 @@ export function ReleaseTable({
                 <TableCell>
                   <div className="flex flex-col gap-0.5 whitespace-nowrap">
                     <span className="font-mono text-[13px]">
-                      {formatDateTime(release.firstSeenAt)}
+                      {formatDateTime(release.firstSeenAt, timeZone)}
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      <RelativeTime iso={release.firstSeenAt} />
+                      <RelativeTime
+                        iso={release.firstSeenAt}
+                        variant="relative"
+                      />
                     </span>
                   </div>
                 </TableCell>
-                <TableCell
-                  className="text-sm whitespace-nowrap text-muted-foreground"
-                  title={formatDateTime(release.lastSeenAt)}
-                >
+                <TableCell className="text-sm whitespace-nowrap text-muted-foreground">
                   <RelativeTime iso={release.lastSeenAt} />
                 </TableCell>
                 <NumCell className="whitespace-nowrap">

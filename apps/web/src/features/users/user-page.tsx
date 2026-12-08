@@ -124,10 +124,10 @@ function UserOverview({
               {formatDuration(user.latency.p99)}
             </KeyValue>
             <KeyValue label="First seen">
-              <RelativeTime iso={user.firstSeenAt} />
+              <RelativeTime iso={user.firstSeenAt} variant="full" />
             </KeyValue>
             <KeyValue label="Last seen">
-              <RelativeTime iso={user.lastSeenAt} />
+              <RelativeTime iso={user.lastSeenAt} variant="full" />
             </KeyValue>
           </KeyValueList>
         </PanelBody>

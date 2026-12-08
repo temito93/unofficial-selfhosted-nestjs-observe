@@ -11,6 +11,10 @@ import {
   sessionQueryOptions,
 } from '@/features/auth/queries';
 import {
+  browserAppQueryOptions,
+  browserAppsQueryOptions,
+} from '@/features/browser/queries';
+import {
   consoleAuditQueryOptions,
   consoleUsersQueryOptions,
 } from '@/features/console-users/queries';
@@ -650,6 +654,35 @@ export const router = createBrowserRouter(
                     Component: (
                       await import('@/features/releases/releases-page')
                     ).ReleasesPage,
+                  }),
+                },
+                {
+                  path: 'browser',
+                  loader: async (args) => {
+                    await queryClient.ensureQueryData(
+                      browserAppsQueryOptions(projectOf(args)),
+                    );
+                  },
+                  lazy: async () => ({
+                    Component: (
+                      await import('@/features/browser/browser-apps-page')
+                    ).BrowserAppsPage,
+                  }),
+                },
+                {
+                  path: 'browser/:appId',
+                  loader: async (args) => {
+                    await queryClient.ensureQueryData(
+                      browserAppQueryOptions(
+                        projectOf(args),
+                        param(args.params, 'appId'),
+                      ),
+                    );
+                  },
+                  lazy: async () => ({
+                    Component: (
+                      await import('@/features/browser/browser-app-page')
+                    ).BrowserAppPage,
                   }),
                 },
                 {

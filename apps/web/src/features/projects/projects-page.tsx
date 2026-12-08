@@ -129,7 +129,8 @@ function ProjectCard({
             <>
               <span>/</span>
               <span>
-                seen <RelativeTime iso={project.lastSeenAt} />
+                seen{' '}
+                <RelativeTime iso={project.lastSeenAt} variant="relative" />
               </span>
             </>
           ) : null}

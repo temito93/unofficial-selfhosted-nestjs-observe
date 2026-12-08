@@ -1,4 +1,4 @@
-import { StatusCodeBadge } from '@/components/data/badges';
+import { MethodBadge, StatusCodeBadge } from '@/components/data/badges';
 import { IdChip } from '@/components/data/copy';
 import {
   LinkRow,
@@ -72,8 +72,12 @@ export function RequestTable({ filters }: { filters: RequestFilters }) {
               <TableCell className="max-w-md">
                 <ScopedLink
                   to={paths.request(scope.project, request.id)}
-                  className={cn(stretchedLink, 'block truncate')}
+                  className={cn(
+                    stretchedLink,
+                    'flex items-center gap-2 truncate',
+                  )}
                 >
+                  <MethodBadge method={request.method} />
                   <RoutePath value={request.url ?? request.operationId} />
                 </ScopedLink>
               </TableCell>

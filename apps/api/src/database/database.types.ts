@@ -438,6 +438,81 @@ export interface WeeklyEmailDeliveriesTable {
   failure_code: string | null;
   updated_at: Generated<Date>;
 }
+
+/** A browser app of a project (@nestjs/observe-browser): public key and allowed origins. */
+export interface BrowserApplicationsTable {
+  id: Generated<string>;
+  project_id: string;
+  name: string;
+  public_key: string;
+  allowed_origins: ColumnType<string[], string[] | undefined, string[]>;
+  retention_days: ColumnType<number, number | undefined, number>;
+  enabled: ColumnType<boolean, boolean | undefined, boolean>;
+  created_at: ColumnType<Date, Date | string | undefined, Date | string>;
+  last_seen_at: Timestamp | null;
+}
+
+export interface BrowserViewsTable {
+  id: string;
+  browser_application_id: string;
+  received_at: ColumnType<Date, Date | string | undefined, Date | string>;
+  started_at: Timestamp;
+  session_id: string;
+  release: string | null;
+  environment: string | null;
+  route: string;
+  navigation: string;
+  browser: string | null;
+  os: string | null;
+  device: string | null;
+  lcp_ms: number | null;
+  inp_ms: number | null;
+  cls: number | null;
+  fcp_ms: number | null;
+  ttfb_ms: number | null;
+  load_ms: number | null;
+  busy_ms: number | null;
+  request_count: ColumnType<number, number | undefined, number>;
+  error_count: ColumnType<number, number | undefined, number>;
+}
+
+export interface BrowserRequestsTable {
+  browser_application_id: string;
+  view_id: string;
+  span_id: string;
+  trace_id: string;
+  received_at: ColumnType<Date, Date | string | undefined, Date | string>;
+  started_at: Timestamp;
+  route: string;
+  name: string;
+  method: string | null;
+  host: string | null;
+  status_code: number | null;
+  duration_ms: number;
+  propagated: boolean;
+}
+
+export interface BrowserErrorsTable {
+  id: Generated<string>;
+  browser_application_id: string;
+  received_at: ColumnType<Date, Date | string | undefined, Date | string>;
+  occurred_at: Timestamp;
+  view_id: string | null;
+  session_id: string;
+  release: string | null;
+  environment: string | null;
+  route: string | null;
+  class_name: string;
+  message: string;
+  handled: boolean;
+  frames: Json | null;
+  causes: string[] | null;
+  fingerprint: string;
+  browser: string | null;
+  os: string | null;
+  device: string | null;
+}
+
 export interface Database {
   weekly_email_settings: WeeklyEmailSettingsTable;
   weekly_email_reports: WeeklyEmailReportsTable;
@@ -472,6 +547,10 @@ export interface Database {
   runtime_metrics: RuntimeMetricsTable;
   custom_metrics: CustomMetricsTable;
   profiles: ProfilesTable;
+  browser_applications: BrowserApplicationsTable;
+  browser_views: BrowserViewsTable;
+  browser_requests: BrowserRequestsTable;
+  browser_errors: BrowserErrorsTable;
 }
 
 export type Db = Kysely<Database>;

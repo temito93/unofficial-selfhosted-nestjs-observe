@@ -113,10 +113,7 @@ export function RequestDetailPage() {
               <VersionLink version={request.serviceVersion} />
             </KeyValue>
             <KeyValue label="Called at">
-              {request.calledAt}
-              <span className="font-normal text-muted-foreground">
-                <RelativeTime iso={request.calledAt} />
-              </span>
+              <RelativeTime iso={request.calledAt} variant="full" />
             </KeyValue>
             <KeyValue label="Tags">
               {tagCount > 0 ? `${tagCount} captured` : '-'}

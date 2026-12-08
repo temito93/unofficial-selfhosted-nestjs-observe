@@ -1,6 +1,6 @@
 import { RequestMethod, type INestApplication } from '@nestjs/common';
 
-/** Query routes are served under this prefix; the agent's ingest routes are not. */
+/** Query routes are served under this prefix; the agents' ingest routes are not. */
 export const API_PREFIX = 'api';
 
 /**
@@ -12,6 +12,8 @@ export function applyGlobalPrefix(app: INestApplication): void {
     exclude: [
       { path: 'applications/telemetry', method: RequestMethod.POST },
       { path: 'applications/profiles', method: RequestMethod.POST },
+      // The browser SDK's beacon (src/browser).
+      { path: 'browser/v1/:publicKey', method: RequestMethod.POST },
     ],
   });
 }

@@ -20,6 +20,7 @@ import { rateLimitBuckets } from './0018-rate-limit-buckets.js';
 import { consoleUsers } from './0019-console-users.js';
 import { weeklyEmail } from './0020-weekly-email.js';
 import { errorGroupSample } from './0021-error-group-sample.js';
+import { browser } from './0022-browser.js';
 
 /**
  * All migrations, keyed by name. Names sort lexicographically, so keep the numeric
@@ -48,4 +49,5 @@ export const migrations: Record<string, Migration> = {
   '0019-console-users': consoleUsers,
   '0020-weekly-email': weeklyEmail,
   '0021-error-group-sample': errorGroupSample,
+  '0022-browser': browser,
 };

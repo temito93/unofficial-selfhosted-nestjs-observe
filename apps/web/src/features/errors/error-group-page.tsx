@@ -89,10 +89,10 @@ export function ErrorGroupPage() {
                 {group.serviceVersion ?? 'Not reported'}
               </KeyValue>
               <KeyValue label="First seen">
-                <RelativeTime iso={group.firstSeenAt} />
+                <RelativeTime iso={group.firstSeenAt} variant="full" />
               </KeyValue>
               <KeyValue label="Last seen">
-                <RelativeTime iso={group.lastSeenAt} />
+                <RelativeTime iso={group.lastSeenAt} variant="full" />
               </KeyValue>
             </KeyValueList>
           </PanelBody>

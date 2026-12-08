@@ -200,6 +200,11 @@ function ProjectNav({
       label: 'Releases',
       prefixes: [paths.releases(project)],
     },
+    {
+      to: paths.browser(project),
+      label: 'Browser',
+      prefixes: [paths.browser(project)],
+    },
   ] as const;
   const activityActive = activity.some(
     (item) =>

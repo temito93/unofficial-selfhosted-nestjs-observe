@@ -15,6 +15,7 @@ which ingests the batches into PostgreSQL. The web app renders requests, jobs, e
 | `apps/api`         | NestJS collector + query API ([apps/api/AGENTS.md](apps/api/AGENTS.md))  |
 | `apps/web`         | Vite + React dashboard ([apps/web/AGENTS.md](apps/web/AGENTS.md))        |
 | `docs/protocol.md` | The `@nestjs/observe` wire protocol. **Read it before touching ingest.** |
+| `docs/browser.md`  | Browser RUM ingest (`@nestjs/observe-browser` 0.1.2)                     |
 | `docs/adr/`        | Architecture decision records                                            |
 | `.claude/skills/`  | Vendored agent skills (React and NestJS best practices and architecture) |
 

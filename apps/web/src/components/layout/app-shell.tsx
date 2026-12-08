@@ -12,6 +12,7 @@ import { SignOutButton } from '@/features/auth/sign-out-button';
 import { usePermission } from '@/features/auth/use-permission';
 import { LiveProvider } from '@/features/live/live-provider';
 import { ThemeToggle } from '@/features/theme/theme-toggle';
+import { TimezoneToggle } from '@/features/timezone/timezone-toggle';
 import { API_URL } from '@/lib/api/client';
 import { paths } from '@/lib/paths';
 import { useStoreTimeWindow } from '@/lib/stored-window';
@@ -168,10 +169,13 @@ export function AppShell() {
           <header className="relative flex h-[72px] shrink-0 items-center gap-3 px-4 md:px-8 lg:px-[60px]">
             <MobileNav />
             <GlobalSearch />
-            <AccountLink />
-            <div className="ml-auto flex items-center gap-1 lg:hidden">
-              <ThemeToggle />
-              <SignOutButton />
+            <div className="ml-auto flex items-center gap-1.5">
+              <TimezoneToggle />
+              <AccountLink />
+              <div className="flex items-center gap-1 lg:hidden">
+                <ThemeToggle />
+                <SignOutButton />
+              </div>
             </div>
             {/* Pending UI while a navigation's loaders run. */}
             <div

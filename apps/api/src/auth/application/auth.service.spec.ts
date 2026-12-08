@@ -1,6 +1,6 @@
 import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   RequestBudget,
   type BudgetDecision,
@@ -20,6 +20,7 @@ import {
   type ConsoleUser,
   type CredentialUser,
 } from '../../users/domain/user.js';
+import * as passwords from '../domain/password.js';
 import { hashPassword, verifyPassword } from '../domain/password.js';
 import { hashSessionToken } from '../domain/session.js';
 import type { UserSession } from '../domain/user-session.js';
@@ -251,7 +252,16 @@ describe('individual console authentication', () => {
       ctx.auth.login(ctx.user.email, PASS, '198.51.100.1'),
     ).rejects.toThrow('Invalid email or password');
   });
-  it('shares login limits between nodes and normalized IP representations', async () => {
+  it('shares login limits between nodes and normalized IP representations', async ({
+    onTestFinished,
+  }) => {
+    // This test checks the shared budget, not scrypt's cost. Ten real KDFs can
+    // exceed the test timeout when other monorepo suites compete for CPU in CI.
+    // Password verification itself is covered with real hashes in password.spec.ts.
+    const verify = vi
+      .spyOn(passwords, 'verifyPassword')
+      .mockResolvedValue(false);
+    onTestFinished(() => verify.mockRestore());
     const ctx = setup();
     const second = new Auth(ctx.settings, ctx.users, ctx.sessions, ctx.budget);
     for (let i = 0; i < 10; i++)
@@ -262,9 +272,13 @@ describe('individual console authentication', () => {
           '::ffff:198.51.100.1',
         ),
       ).rejects.toThrow(UnauthorizedException);
+    expect(verify).toHaveBeenCalledTimes(10);
+    expect(verify).toHaveBeenLastCalledWith('wrong long passphrase', HASH);
     await expect(
       second.login(ctx.user.email, PASS, '198.51.100.1'),
     ).rejects.toMatchObject({ status: 429 });
+    // The eleventh attempt is rejected before doing another expensive KDF.
+    expect(verify).toHaveBeenCalledTimes(10);
     expect([...ctx.budget.counters.keys()].join('')).not.toContain(
       '198.51.100.1',
     );

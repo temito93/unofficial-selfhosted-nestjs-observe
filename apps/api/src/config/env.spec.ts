@@ -26,6 +26,8 @@ describe('validateEnv', () => {
       DATABASE_MIGRATE_ON_START: true,
       RETENTION_DAYS: 14,
       INGEST_REQUESTS_PER_MINUTE: 120,
+      BROWSER_REQUESTS_PER_MINUTE: 600,
+      BROWSER_REQUESTS_PER_CLIENT_PER_MINUTE: 30,
       TELEMETRY_REDACT_KEYS: '',
       AGGREGATE_RETENTION_DAYS: 90,
     });
@@ -102,6 +104,11 @@ describe('validateEnv', () => {
   it.each([
     ['a zero ingest budget', { INGEST_REQUESTS_PER_MINUTE: '0' }],
     ['an excessive ingest budget', { INGEST_REQUESTS_PER_MINUTE: '10001' }],
+    ['a zero browser budget', { BROWSER_REQUESTS_PER_MINUTE: '0' }],
+    [
+      'a zero browser client budget',
+      { BROWSER_REQUESTS_PER_CLIENT_PER_MINUTE: '0' },
+    ],
     ['a non-numeric port', { API_PORT: 'abc' }],
     ['a port out of range', { DATABASE_PORT: '70000' }],
     ['a zero retention', { RETENTION_DAYS: '0' }],
