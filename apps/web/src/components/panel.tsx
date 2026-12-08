@@ -16,7 +16,7 @@ export function Panel({
   return (
     <section
       className={cn(
-        'flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-card shadow-[0_1px_0_0_rgb(255_255_255/0.03)_inset]',
+        'animate-observe-fade-up flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-card shadow-[0_1px_0_0_rgb(255_255_255/0.04)_inset]',
         className,
       )}
     >

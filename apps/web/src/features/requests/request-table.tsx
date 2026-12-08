@@ -6,7 +6,11 @@ import {
   TableFrame,
 } from '@/components/data/data-table';
 import { LoadMore } from '@/components/data/load-more';
-import { Duration, RoutePath } from '@/components/data/metric-cells';
+import {
+  Duration,
+  RoutePath,
+  SLOW_DURATION_MS,
+} from '@/components/data/metric-cells';
 import { RelativeTime } from '@/components/data/relative-time';
 import { ScopedLink } from '@/components/scoped-link';
 import { EmptyState } from '@/components/states';
@@ -64,48 +68,54 @@ export function RequestTable({ filters }: { filters: RequestFilters }) {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {rows.map((request) => (
-            <LinkRow key={request.id}>
-              <TableCell className="w-40">
-                <IdChip value={request.traceId} />
-              </TableCell>
-              <TableCell className="max-w-md">
-                <ScopedLink
-                  to={paths.request(scope.project, request.id)}
-                  className={cn(
-                    stretchedLink,
-                    'flex items-center gap-2 truncate',
-                  )}
-                >
-                  <MethodBadge method={request.method} />
-                  <RoutePath value={request.url ?? request.operationId} />
-                </ScopedLink>
-              </TableCell>
-              <TableCell>
-                <StatusCodeBadge code={request.statusCode} />
-              </TableCell>
-              <TableCell>
-                <Duration ms={request.durationMs} />
-              </TableCell>
-              {showUser ? (
-                <TableCell className="max-w-48 truncate text-sm">
-                  {request.userId ? (
-                    <ScopedLink
-                      to={paths.user(scope.project, request.userId)}
-                      className="relative z-10 hover:underline"
-                    >
-                      {request.userId}
-                    </ScopedLink>
-                  ) : (
-                    <span className="text-muted-foreground">-</span>
-                  )}
+          {rows.map((request) => {
+            const slow = (request.durationMs ?? 0) >= SLOW_DURATION_MS;
+            return (
+              <LinkRow
+                key={request.id}
+                className={cn(slow && 'bg-[#ea2845]/[0.04]')}
+              >
+                <TableCell className="w-40">
+                  <IdChip value={request.traceId} />
                 </TableCell>
-              ) : null}
-              <TableCell className="text-right text-sm whitespace-nowrap text-muted-foreground">
-                <RelativeTime iso={request.calledAt} />
-              </TableCell>
-            </LinkRow>
-          ))}
+                <TableCell className="max-w-md">
+                  <ScopedLink
+                    to={paths.request(scope.project, request.id)}
+                    className={cn(
+                      stretchedLink,
+                      'flex items-center gap-2 truncate',
+                    )}
+                  >
+                    <MethodBadge method={request.method} />
+                    <RoutePath value={request.url ?? request.operationId} />
+                  </ScopedLink>
+                </TableCell>
+                <TableCell>
+                  <StatusCodeBadge code={request.statusCode} />
+                </TableCell>
+                <TableCell>
+                  <Duration ms={request.durationMs} highlightSlow />
+                </TableCell>
+                {showUser ? (
+                  <TableCell className="max-w-48 truncate text-sm">
+                    {request.userId ? (
+                      <ScopedLink
+                        to={paths.user(scope.project, request.userId)}
+                        className="relative z-10 hover:underline"
+                      >
+                        {request.userId}
+                      </ScopedLink>
+                    ) : (
+                      <span className="text-muted-foreground">-</span>
+                    )}
+                  </TableCell>
+                ) : null}
+                <TableCell className="text-right text-sm whitespace-nowrap text-muted-foreground">
+                  <RelativeTime iso={request.calledAt} />
+                </TableCell>
+              </LinkRow>
+            );
+          })}
         </TableBody>
       </Table>
     </TableFrame>

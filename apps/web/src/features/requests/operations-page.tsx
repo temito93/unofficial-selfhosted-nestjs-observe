@@ -17,6 +17,7 @@ import {
   FailureRate,
   RoutePath,
 } from '@/components/data/metric-cells';
+import { RelativeTime } from '@/components/data/relative-time';
 import { SortableHead } from '@/components/data/sort';
 import {
   useSortedRows,
@@ -33,6 +34,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   DurationPanel,
   RequestsPanel,
@@ -41,16 +43,18 @@ import { overviewQueryOptions } from '@/features/overview/queries';
 import { usePreviousOverview } from '@/features/overview/use-previous-overview';
 import { ProjectTitle } from '@/features/projects/project-title';
 import { useReleaseMarkers } from '@/features/releases/use-release-markers';
-import type { OperationStatsDto } from '@/lib/api/generated/api';
+import type { OperationStatsDto, RequestStatus } from '@/lib/api/generated/api';
 import { formatCount } from '@/lib/format';
 import { paths } from '@/lib/paths';
 import { useScope } from '@/lib/scope-hooks';
 import { cn } from '@/lib/utils';
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { Suspense, useMemo, useState } from 'react';
 import { operationsQueryOptions } from './queries';
+import { RequestTable } from './request-table';
 
-type SortKey = 'operation' | 'method' | 'duration' | 'failureRate' | 'count';
+type SortKey =
+  'operation' | 'method' | 'duration' | 'failureRate' | 'count' | 'lastSeenAt';
 
 const accessors: SortAccessors<OperationStatsDto, SortKey> = {
   operation: (row) => row.operationId,
@@ -58,7 +62,15 @@ const accessors: SortAccessors<OperationStatsDto, SortKey> = {
   duration: (row) => row.latency.p95,
   failureRate: (row) => row.errorRate,
   count: (row) => row.count,
+  lastSeenAt: (row) => Date.parse(row.lastSeenAt) || 0,
 };
+
+type RequestsTab = 'operations' | 'recent';
+
+const STATUS_OPTIONS = [
+  { value: 'ok', label: 'Succeeded' },
+  { value: 'error', label: 'Failed' },
+] as const;
 
 /** Client-side filters over the aggregated operations (the table is small). */
 interface OperationFilters {
@@ -87,6 +99,8 @@ export function OperationsPage() {
   const previous = usePreviousOverview(scope);
   const markers = useReleaseMarkers(scope);
   const { data } = useSuspenseQuery(operationsQueryOptions(scope));
+  const [tab, setTab] = useState<RequestsTab>('operations');
+  const [recentStatus, setRecentStatus] = useState<RequestStatus | undefined>();
   const [filters, setFilters] = useState<OperationFilters>({ q: '' });
 
   const methods = useMemo(
@@ -129,122 +143,173 @@ export function OperationsPage() {
         />
       </PanelGrid>
 
-      <div className="mt-4 flex flex-col gap-3">
-        <FilterBar
-          aside={
-            <DebouncedInput
-              value={filters.q}
-              onCommit={(q) => patch({ q })}
-              aria-label="Search operations"
-            />
-          }
-        >
-          <OptionFilter
-            label="Method"
-            value={filters.method}
-            options={methods}
-            onChange={(method) => patch({ method })}
-          />
-          <InputFilter
-            label="P95"
-            value={filters.minP95}
-            format={(v) => `≥ ${v} ms`}
-            placeholder="Minimum p95 in ms"
-            inputMode="numeric"
-            onChange={(minP95) => patch({ minP95 })}
-          />
-          <InputFilter
-            label="Failure rate"
-            value={filters.minFailureRate}
-            format={(v) => `≥ ${v}%`}
-            placeholder="Minimum failure rate in %"
-            inputMode="numeric"
-            onChange={(minFailureRate) => patch({ minFailureRate })}
-          />
-        </FilterBar>
+      <Tabs
+        value={tab}
+        onValueChange={(value) => setTab(value as RequestsTab)}
+        className="mt-4 gap-3"
+      >
+        <TabsList>
+          <TabsTrigger value="operations">Operations</TabsTrigger>
+          <TabsTrigger value="recent">Recent requests</TabsTrigger>
+        </TabsList>
 
-        {data.length === 0 ? (
-          <EmptyState title="No requests in this time range">
-            <NoTelemetryHint />
-          </EmptyState>
-        ) : (
-          <TableFrame>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <SortableHead
-                    sortKey="operation"
-                    sort={sort}
-                    onToggle={toggle}
-                  >
-                    Operation ID
-                  </SortableHead>
-                  <SortableHead sortKey="method" sort={sort} onToggle={toggle}>
-                    Method
-                  </SortableHead>
-                  <SortableHead
-                    sortKey="duration"
-                    sort={sort}
-                    onToggle={toggle}
-                  >
-                    Duration
-                  </SortableHead>
-                  <SortableHead
-                    sortKey="failureRate"
-                    sort={sort}
-                    onToggle={toggle}
-                  >
-                    Failure rate
-                  </SortableHead>
-                  <SortableHead
-                    sortKey="count"
-                    sort={sort}
-                    onToggle={toggle}
-                    className="text-right"
-                  >
-                    Count
-                  </SortableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {sorted.map((op) => (
-                  <LinkRow
-                    key={`${op.protocol}:${op.method}:${op.operationId}`}
-                  >
-                    <TableCell className="max-w-md">
-                      <ScopedLink
-                        to={paths.operation(scope.project)}
-                        search={{
-                          operationId: op.operationId,
-                          method: op.method ?? undefined,
-                        }}
-                        className={cn(stretchedLink, 'block truncate')}
-                      >
-                        <RoutePath value={op.operationId} />
-                      </ScopedLink>
-                    </TableCell>
-                    <TableCell>
-                      <MethodBadge method={op.method ?? op.protocol} />
-                    </TableCell>
-                    <TableCell>
-                      <DurationPill avg={op.latency.avg} p95={op.latency.p95} />
-                    </TableCell>
-                    <TableCell>
-                      <FailureRate rate={op.errorRate} />
-                    </TableCell>
-                    <NumCell>{formatCount(op.count)}</NumCell>
-                  </LinkRow>
-                ))}
-                {sorted.length === 0 ? (
-                  <MessageRow colSpan={5}>
-                    No operation matches these filters.
-                  </MessageRow>
-                ) : null}
-              </TableBody>
-            </Table>
-          </TableFrame>
-        )}
-      </div>
+        <TabsContent value="operations" className="mt-0 flex flex-col gap-3">
+          <FilterBar
+            aside={
+              <DebouncedInput
+                value={filters.q}
+                onCommit={(q) => patch({ q })}
+                aria-label="Search operations"
+              />
+            }
+          >
+            <OptionFilter
+              label="Method"
+              value={filters.method}
+              options={methods}
+              onChange={(method) => patch({ method })}
+            />
+            <InputFilter
+              label="P95"
+              value={filters.minP95}
+              format={(v) => `≥ ${v} ms`}
+              placeholder="Minimum p95 in ms"
+              inputMode="numeric"
+              onChange={(minP95) => patch({ minP95 })}
+            />
+            <InputFilter
+              label="Failure rate"
+              value={filters.minFailureRate}
+              format={(v) => `≥ ${v}%`}
+              placeholder="Minimum failure rate in %"
+              inputMode="numeric"
+              onChange={(minFailureRate) => patch({ minFailureRate })}
+            />
+          </FilterBar>
+
+          {data.length === 0 ? (
+            <EmptyState title="No requests in this time range">
+              <NoTelemetryHint />
+            </EmptyState>
+          ) : (
+            <TableFrame>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <SortableHead
+                      sortKey="operation"
+                      sort={sort}
+                      onToggle={toggle}
+                    >
+                      Operation ID
+                    </SortableHead>
+                    <SortableHead
+                      sortKey="method"
+                      sort={sort}
+                      onToggle={toggle}
+                    >
+                      Method
+                    </SortableHead>
+                    <SortableHead
+                      sortKey="duration"
+                      sort={sort}
+                      onToggle={toggle}
+                    >
+                      Duration
+                    </SortableHead>
+                    <SortableHead
+                      sortKey="failureRate"
+                      sort={sort}
+                      onToggle={toggle}
+                    >
+                      Failure rate
+                    </SortableHead>
+                    <SortableHead
+                      sortKey="count"
+                      sort={sort}
+                      onToggle={toggle}
+                      className="text-right"
+                    >
+                      Count
+                    </SortableHead>
+                    <SortableHead
+                      sortKey="lastSeenAt"
+                      sort={sort}
+                      onToggle={toggle}
+                      className="text-right"
+                    >
+                      Last call
+                    </SortableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {sorted.map((op) => (
+                    <LinkRow
+                      key={`${op.protocol}:${op.method}:${op.operationId}`}
+                    >
+                      <TableCell className="max-w-md">
+                        <ScopedLink
+                          to={paths.operation(scope.project)}
+                          search={{
+                            operationId: op.operationId,
+                            method: op.method ?? undefined,
+                          }}
+                          className={cn(stretchedLink, 'block truncate')}
+                        >
+                          <RoutePath value={op.operationId} />
+                        </ScopedLink>
+                      </TableCell>
+                      <TableCell>
+                        <MethodBadge method={op.method ?? op.protocol} />
+                      </TableCell>
+                      <TableCell>
+                        <DurationPill
+                          avg={op.latency.avg}
+                          p95={op.latency.p95}
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <FailureRate rate={op.errorRate} />
+                      </TableCell>
+                      <NumCell>{formatCount(op.count)}</NumCell>
+                      <TableCell className="text-right text-sm whitespace-nowrap text-muted-foreground">
+                        <RelativeTime iso={op.lastSeenAt} />
+                      </TableCell>
+                    </LinkRow>
+                  ))}
+                  {sorted.length === 0 ? (
+                    <MessageRow colSpan={6}>
+                      No operation matches these filters.
+                    </MessageRow>
+                  ) : null}
+                </TableBody>
+              </Table>
+            </TableFrame>
+          )}
+        </TabsContent>
+
+        <TabsContent value="recent" className="mt-0 flex flex-col gap-3">
+          <FilterBar>
+            <OptionFilter
+              label="Status"
+              value={recentStatus}
+              options={STATUS_OPTIONS}
+              onChange={(status) => setRecentStatus(status as RequestStatus)}
+            />
+          </FilterBar>
+          {tab === 'recent' ? (
+            <Suspense
+              fallback={
+                <div className="rounded-2xl border bg-card px-4 py-8 text-center font-mono text-xs text-muted-foreground">
+                  Loading requests...
+                </div>
+              }
+            >
+              <RequestTable filters={{ status: recentStatus }} />
+            </Suspense>
+          ) : null}
+        </TabsContent>
+      </Tabs>
     </Page>
   );
 }

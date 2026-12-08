@@ -130,7 +130,7 @@ function NoSpans({ origin }: { origin: SpanOrigin }) {
 export function SpansPage() {
   const scope = useScope();
   const [search, setSearch] = useTypedSearch(spansSearch);
-  const origin = search.origin ?? 'manual';
+  const origin = search.origin ?? 'auto';
   const { data } = useSuspenseQuery(spansQueryOptions(scope, origin));
   const previous = useQuery(previousSpansQueryOptions(scope, origin)).data;
   const [filters, setFilters] = useState<SpanFilters>({ q: '' });
@@ -164,7 +164,7 @@ export function SpansPage() {
           <OriginSelect
             value={origin}
             onChange={(next) =>
-              setSearch({ origin: next === 'manual' ? undefined : next })
+              setSearch({ origin: next === 'auto' ? undefined : next })
             }
           />
         }

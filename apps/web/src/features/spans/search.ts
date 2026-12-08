@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 export const SPAN_ORIGINS = ['manual', 'auto'] as const;
 
-/** /spans: which spans the list shows (manual by default). */
+/** /spans: which spans the list shows (auto by default). */
 export const spansSearch = z.object({
   origin: optionalEnum(SPAN_ORIGINS),
 });

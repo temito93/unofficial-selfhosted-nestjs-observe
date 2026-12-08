@@ -60,7 +60,7 @@ export function ErrorGroupsPage() {
   return (
     <Page>
       <PageHeader>
-        <ProjectTitle subtitle="What is failing, how often and since when.">
+        <ProjectTitle subtitle="Analytics and insights on errors within your project.">
           Errors
         </ProjectTitle>
         <ScopeControls />
@@ -69,16 +69,7 @@ export function ErrorGroupsPage() {
       <ErrorsPanel overview={overview} previous={previous} layout="header" />
 
       <div className="mt-4 flex flex-col gap-3">
-        <FilterBar
-          aside={
-            <DebouncedInput
-              key={`q:${filters.q ?? ''}`}
-              value={filters.q ?? ''}
-              onCommit={(q) => setSearch({ q: q.trim() || undefined })}
-              aria-label="Search errors"
-            />
-          }
-        >
+        <FilterBar>
           <OptionFilter
             label="Source"
             value={filters.source}
@@ -86,6 +77,14 @@ export function ErrorGroupsPage() {
             onChange={(source) => setSearch({ source })}
           />
         </FilterBar>
+
+        <DebouncedInput
+          key={`q:${filters.q ?? ''}`}
+          value={filters.q ?? ''}
+          onCommit={(q) => setSearch({ q: q.trim() || undefined })}
+          aria-label="Search errors"
+          className="w-full sm:w-full"
+        />
 
         {groups.length === 0 ? (
           <EmptyState
@@ -121,7 +120,10 @@ export function ErrorGroupsPage() {
               </TableHeader>
               <TableBody>
                 {groups.map((group) => (
-                  <LinkRow key={group.id}>
+                  <LinkRow
+                    key={group.id}
+                    className="transition-[box-shadow,background-color] duration-150 hover:shadow-[inset_2px_0_0_#ea2845]"
+                  >
                     <TableCell className="h-[70px]! max-w-xl">
                       <ScopedLink
                         to={paths.error(scope.project, group.id)}
@@ -130,10 +132,10 @@ export function ErrorGroupsPage() {
                           'flex min-w-0 flex-col gap-1',
                         )}
                       >
-                        <span className="truncate font-mono text-[13px]">
+                        <span className="truncate font-mono text-[13px] font-medium text-foreground">
                           {group.message}
                         </span>
-                        <span className="truncate font-mono text-xs text-primary">
+                        <span className="truncate font-mono text-xs text-[#f25a72]">
                           {group.errorClass ?? 'Error'}
                           {group.culprit ? (
                             <span className="text-muted-foreground">
@@ -144,17 +146,19 @@ export function ErrorGroupsPage() {
                         </span>
                       </ScopedLink>
                     </TableCell>
-                    <NumCell>{formatCount(group.count)}</NumCell>
+                    <NumCell className="font-semibold">
+                      {formatCount(group.count)}
+                    </NumCell>
                     <TableCell>
                       <SourceBadge source={group.source} />
                     </TableCell>
-                    <TableCell className="text-sm">
+                    <TableCell className="font-mono text-xs text-muted-foreground">
                       {names.get(group.applicationId) ?? group.serviceId}
                     </TableCell>
-                    <TableCell className="text-sm whitespace-nowrap text-muted-foreground">
+                    <TableCell className="text-xs whitespace-nowrap text-muted-foreground">
                       <RelativeTime iso={group.firstSeenAt} />
                     </TableCell>
-                    <TableCell className="text-right text-sm whitespace-nowrap text-muted-foreground">
+                    <TableCell className="text-right text-xs whitespace-nowrap text-muted-foreground">
                       <RelativeTime iso={group.lastSeenAt} />
                     </TableCell>
                   </LinkRow>

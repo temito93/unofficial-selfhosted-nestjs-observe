@@ -76,7 +76,36 @@ export function DotPill({
 
 export function StatusCodeBadge({ code }: { code: number | null }) {
   if (code === null) return <span className="text-muted-foreground">–</span>;
-  return <DotPill tone={code >= 400 ? 'error' : 'neutral'}>{code}</DotPill>;
+  if (code >= 500) {
+    return (
+      <span
+        className={cn(
+          pill,
+          'border-[#ea2845]/45 bg-[#ea2845]/10 text-[#f25a72]',
+        )}
+      >
+        <span
+          className="size-1.5 rounded-full bg-[#ea2845] shadow-[0_0_0_2px_rgba(234,40,69,0.25)]"
+          aria-hidden
+        />
+        {code}
+      </span>
+    );
+  }
+  if (code >= 400) {
+    return (
+      <span
+        className={cn(
+          pill,
+          'border-[#fa8b9c]/35 bg-[#fa8b9c]/10 text-rose-700 dark:text-[#fa8b9c]',
+        )}
+      >
+        <span className="size-1.5 rounded-full bg-[#fa8b9c]" aria-hidden />
+        {code}
+      </span>
+    );
+  }
+  return <DotPill tone="neutral">{code}</DotPill>;
 }
 
 export function JobStatusBadge({
@@ -99,12 +128,12 @@ export function RequestOutcomeBadge({ hasError }: { hasError: boolean }) {
 }
 
 const levelTone: Record<LogLevel, string> = {
-  fatal: 'bg-primary text-primary-foreground',
-  error: 'bg-primary/15 text-primary',
-  warn: 'bg-secondary text-foreground',
-  log: 'bg-secondary text-foreground',
+  fatal: 'border border-[#d13a6b]/40 bg-[#d13a6b]/20 text-[#d13a6b]',
+  error: 'border border-[#f25a72]/35 bg-[#f25a72]/15 text-[#f25a72]',
+  warn: 'border border-[#ffc2cd]/35 bg-[#ffc2cd]/15 text-amber-700 dark:text-[#ffc2cd]',
+  log: 'bg-secondary text-foreground/80',
   debug: 'bg-secondary/60 text-muted-foreground',
-  verbose: 'bg-secondary/60 text-muted-foreground',
+  verbose: 'bg-secondary/40 text-muted-foreground/70',
 };
 
 export function LogLevelBadge({ level }: { level: LogLevel | null }) {

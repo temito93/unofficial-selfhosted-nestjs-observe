@@ -12,6 +12,7 @@ import {
   DottedName,
   Duration,
   FailureRate,
+  SLOW_DURATION_MS,
 } from '@/components/data/metric-cells';
 import { RelativeTime } from '@/components/data/relative-time';
 import { ScopeControls } from '@/components/layout/scope-controls';
@@ -104,7 +105,11 @@ export function JobGroupPage() {
                 <FailureRate rate={overview.jobs.failureRate} />
               </KeyValue>
               <KeyValue label="Last run">
-                {stats ? <RelativeTime iso={stats.lastSeenAt} /> : '–'}
+                {stats ? (
+                  <RelativeTime iso={stats.lastSeenAt} variant="full" />
+                ) : (
+                  '–'
+                )}
               </KeyValue>
             </KeyValueList>
           </PanelBody>
@@ -188,37 +193,43 @@ function RunTable({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {rows.map((job) => (
-            <LinkRow key={job.id}>
-              <TableCell className="w-40">
-                <IdChip value={job.traceId} />
-              </TableCell>
-              <TableCell className="font-mono text-[13px]">
-                <ScopedLink
-                  to={paths.job(scope.project, job.id)}
-                  className={cn(stretchedLink)}
-                >
-                  #{job.jobId ?? job.id.slice(0, 8)}
-                </ScopedLink>
-              </TableCell>
-              <TableCell>
-                <JobStatusBadge status={job.status} />
-              </TableCell>
-              <TableCell>
-                <Duration ms={job.durationMs} />
-              </TableCell>
-              <TableCell>
-                <Duration ms={job.waitMs} />
-              </TableCell>
-              <TableCell className="font-mono text-[13px]">
-                {job.attemptsMade ?? '–'}
-                {job.maxAttempts ? ` / ${job.maxAttempts}` : ''}
-              </TableCell>
-              <TableCell className="text-right text-sm whitespace-nowrap text-muted-foreground">
-                <RelativeTime iso={job.calledAt} />
-              </TableCell>
-            </LinkRow>
-          ))}
+          {rows.map((job) => {
+            const slow = (job.durationMs ?? 0) >= SLOW_DURATION_MS;
+            return (
+              <LinkRow
+                key={job.id}
+                className={cn(slow && 'bg-[#ea2845]/[0.04]')}
+              >
+                <TableCell className="w-40">
+                  <IdChip value={job.traceId} />
+                </TableCell>
+                <TableCell className="font-mono text-[13px]">
+                  <ScopedLink
+                    to={paths.job(scope.project, job.id)}
+                    className={cn(stretchedLink)}
+                  >
+                    #{job.jobId ?? job.id.slice(0, 8)}
+                  </ScopedLink>
+                </TableCell>
+                <TableCell>
+                  <JobStatusBadge status={job.status} />
+                </TableCell>
+                <TableCell>
+                  <Duration ms={job.durationMs} highlightSlow />
+                </TableCell>
+                <TableCell>
+                  <Duration ms={job.waitMs} />
+                </TableCell>
+                <TableCell className="font-mono text-[13px]">
+                  {job.attemptsMade ?? '–'}
+                  {job.maxAttempts ? ` / ${job.maxAttempts}` : ''}
+                </TableCell>
+                <TableCell className="text-right text-sm whitespace-nowrap text-muted-foreground">
+                  <RelativeTime iso={job.calledAt} />
+                </TableCell>
+              </LinkRow>
+            );
+          })}
         </TableBody>
       </Table>
     </TableFrame>

@@ -6,289 +6,333 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT" /></a>
+  <a href="https://github.com/temito93/unofficial-selfhosted-nestjs-observe/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT" /></a>
   <a href="https://github.com/nestjs/observe"><img src="https://img.shields.io/badge/%40nestjs%2Fobserve-0.3.20-red.svg" alt="@nestjs/observe 0.3.20" /></a>
-  <a href="docs/browser.md"><img src="https://img.shields.io/badge/%40nestjs%2Fobserve--browser-0.1.2-blue.svg" alt="@nestjs/observe-browser 0.1.2" /></a>
+  <a href="https://hub.docker.com/r/temitooj/nestjs-observe"><img src="https://img.shields.io/badge/docker-temitooj%2Fnestjs--observe-2496ED.svg" alt="Docker Hub" /></a>
+  <a href="https://github.com/temito93/unofficial-selfhosted-nestjs-observe/blob/main/docs/browser.md"><img src="https://img.shields.io/badge/%40nestjs%2Fobserve--browser-0.1.2-blue.svg" alt="@nestjs/observe-browser 0.1.2" /></a>
 </p>
 
 > [!IMPORTANT]
-> This collector works with **`@nestjs/observe` 0.3.20 or earlier** and **`@nestjs/observe-browser` 0.1.2** (MIT).
-> Later `@nestjs/observe` releases ship under the NestJS Observe Agent License, which forbids sending
-> telemetry to a self-hosted collector.
+> This collector supports **`@nestjs/observe` 0.3.20 or earlier** and **`@nestjs/observe-browser` 0.1.2** (MIT).
+> Newer `@nestjs/observe` releases ship under a commercial license that forbids sending telemetry to self-hosted collectors. Pin exact versions without `^`:
+>
+> ```sh
+> pnpm add @nestjs/observe@0.3.20 --save-exact
+> pnpm add @nestjs/observe-browser@0.1.2 --save-exact
+> ```
 
-Pin the exact agent version, without a `^` range, in your NestJS app (and browser package in web apps):
-
-```sh
-pnpm add @nestjs/observe@0.3.20 --save-exact
-pnpm add @nestjs/observe-browser@0.1.2 --save-exact
-```
+---
 
 ## Features
 
-- **Drop-in backend collector** for `@nestjs/observe` up to `0.3.20`: requests (with HTTP method badges),
-  jobs, custom spans, grouped errors with source-map code frames (`sourceContext.sourceMaps`), logs linked to
-  their traces, and runtime metrics (CPU, memory, GC, event loop) per instance.
-- **Browser RUM (`@nestjs/observe-browser` 0.1.2)**: page views, Web Vitals (LCP, INP, CLS, FCP, TTFB),
-  fetch/XHR requests joined to backend traces by `traceparent`, grouped browser errors, per-app public keys
-  (`pk_…`), allowed origins and per-app retention ([docs/browser.md](docs/browser.md)).
-- **Global Local / UTC timezone switcher** in the header with exact dates and timestamps across tables, logs
-  (with millisecond precision), and detail pages.
-- **Projects, applications and API keys**: one project per environment, one application per service, plus
-  browser apps for front ends.
-- **Individual console users & RBAC** (`Superadmin`, `Admin`, `Viewer`), temporary password emails, and
-  automated **weekly email reports** via Graphile Worker.
-- **Live mode** and a single PostgreSQL database (`observe` schema) with day-partitioned telemetry and
-  configurable retention.
+- **Backend telemetry (`@nestjs/observe` <= `0.3.20`)**: HTTP requests, GraphQL/RPC/WS, queue jobs & crons, automatic & manual spans (`pg` SQL formatting, outbound HTTP), interactive **Waterfall & Flame** with live **Replay & hover-scrubbing**, grouped errors with source-map code frames (`sourceContext.sourceMaps`), trace-linked **Logs** with level histogram & severity-highlighted TypeScript frames, and per-instance runtime metrics (CPU, memory, GC, event loop).
+- **Interactive Service Map**: Left-to-right topology across inbound traffic, applications, queues, databases and external APIs, with hover isolation, node detail drawers and zoom controls.
+- **Browser RUM (`@nestjs/observe-browser` `0.1.2`)**: Web Vitals (LCP, INP, CLS, FCP, TTFB), page views, browser error groups, frontend fetch/XHR calls joined to backend traces via `traceparent`, per-app public keys (`pk_…`), and origin allowlists.
+- **Multi-project RBAC & reporting**: `Superadmin`, `Admin` and `Viewer` console users backed by PostgreSQL (`observe` schema), temporary password emails, global Local / UTC timezone switcher, live mode, and automated weekly email reports via Graphile Worker (no Redis needed).
 
-## Quick start with Docker
+---
 
-Build the API and bundled dashboard from this local checkout:
+## Table of Contents
+
+- [Deployment Modes](#deployment-modes)
+  - [1. Local Development (pnpm)](#1-local-development-pnpm)
+  - [2. Dev / Staging (Docker Prebuilt Image)](#2-dev--staging-docker-prebuilt-image)
+  - [3. Build & Run from Local Checkout (Docker Compose)](#3-build--run-from-local-checkout-docker-compose)
+  - [4. Production Deployment Guide](#4-production-deployment-guide)
+- [First Superadmin Bootstrap](#first-superadmin-bootstrap)
+- [Environment Variables Reference](#environment-variables-reference)
+  - [Required vs Defaults Summary](#required-vs-defaults-summary)
+  - [Complete Variable Reference](#complete-variable-reference)
+- [Integrate Your NestJS Backend](#integrate-your-nestjs-backend)
+- [Integrate Your Frontend (Browser RUM)](#integrate-your-frontend-browser-rum)
+- [Security & Retention](#security--retention)
+- [Weekly Email Reports & SMTP](#weekly-email-reports--smtp)
+
+---
+
+## Deployment Modes
+
+### 1. Local Development (pnpm)
+
+Requires **Node `26.13.0`** (`.nvmrc`), **pnpm `12.17.0`**, and **Docker** for local PostgreSQL:
+
+```sh
+git clone https://github.com/temito93/unofficial-selfhosted-nestjs-observe.git
+cd unofficial-selfhosted-nestjs-observe
+cp .env.example .env
+pnpm install
+pnpm db:up     # Starts PostgreSQL on localhost:5432
+pnpm dev       # Starts API on :3000 (Swagger: /api/docs) and Vite UI on :5173
+```
+
+- Open the dashboard at **http://localhost:5173** (API + ingest runs on **http://localhost:3000**).
+- Note: In `pnpm dev`, `DASHBOARD_DIR` is intentionally unset, so `http://localhost:3000/` returns `404` while `http://localhost:5173` serves the Vite dashboard.
+- First-time login requires creating the initial Superadmin (see [First Superadmin Bootstrap](#first-superadmin-bootstrap)).
+- Useful scripts: `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm format:check`, `pnpm api:generate`, and `pnpm --filter ./apps/web dev:demo` (preview UI on synthetic demo data with no backend).
+
+### 2. Dev / Staging (Docker Prebuilt Image)
+
+Pull the multi-arch image (`linux/amd64`, `linux/arm64`) directly from Docker Hub:
+
+```sh
+docker pull temitooj/nestjs-observe:latest
+```
+
+The container bundles **both the NestJS API and the compiled dashboard** (`DASHBOARD_DIR=/app/public`) on port `3000`, so `/` serves the UI and `/applications/telemetry` + `/browser/v1/:publicKey` accept telemetry on the same port.
+
+> [!IMPORTANT]
+> The prebuilt `runner` image sets `DATABASE_MIGRATE_ON_START=false` by default (for multi-pod safety in production). For single-instance Dev/Staging with Docker, set **`DATABASE_MIGRATE_ON_START=true`** so tables are created automatically on startup.
+
+Minimal `docker-compose.yml` for Dev / Staging:
+
+```yaml
+services:
+  postgres:
+    image: postgres:18.6-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: observe
+      POSTGRES_PASSWORD: change-me-strong-password
+      POSTGRES_DB: observe
+    volumes:
+      - observe_pg:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U observe -d observe']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  observe:
+    image: temitooj/nestjs-observe:latest
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_HOST: postgres
+      DATABASE_PORT: '5432'
+      DATABASE_USER: observe
+      DATABASE_PASSWORD: change-me-strong-password
+      DATABASE_NAME: observe
+      DATABASE_SCHEMA: observe
+      DATABASE_MIGRATE_ON_START: 'true'
+      OBSERVE_ENDPOINT: http://127.0.0.1:3000
+      # CORS_ORIGINS: http://localhost:4500   # Only needed if dashboard is hosted on a different origin
+    ports:
+      - '4500:3000'
+
+volumes:
+  observe_pg:
+```
+
+Open **http://localhost:4500**, then run [First Superadmin Bootstrap](#first-superadmin-bootstrap).
+
+### 3. Build & Run from Local Checkout (Docker Compose)
+
+The repository's [`deploy/docker-compose.yml`](deploy/docker-compose.yml) separates migrations into a dedicated one-shot `migrate` container before starting `observe`:
 
 ```sh
 cp deploy/.env.example deploy/.env
-# Set POSTGRES_PASSWORD in deploy/.env.
-# Generate with: openssl rand -hex 32
-
+# Required: set POSTGRES_PASSWORD in deploy/.env (e.g. openssl rand -hex 32)
 docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d --build
 ```
 
-Open **http://localhost:4500**. Before signing in, create the first Superadmin using the SQL bootstrap
-below. Without a user, the dashboard shows setup guidance and protected APIs remain inaccessible.
-Compose refuses to start if the database password is missing. The port binds to `127.0.0.1` by default;
-other hosts cannot connect directly. Migrations run on startup. Stop the stack with the same Compose
-options and `down`; data remains unless `down -v` is used.
+By default it binds to `127.0.0.1:4500`. Stop with `docker compose --env-file deploy/.env -f deploy/docker-compose.yml down` (add `-v` only if you want to erase Postgres data).
 
-| Variable                                 | Default            | Description                                               |
-| ---------------------------------------- | ------------------ | --------------------------------------------------------- |
-| `POSTGRES_PASSWORD`                      | (none)             | Required database password.                               |
-| `OBSERVE_VERSION`                        | `local`            | Tag for the image built from this checkout.               |
-| `OBSERVE_BIND_ADDRESS`                   | `127.0.0.1`        | Host address to publish.                                  |
-| `OBSERVE_PORT`                           | `4500`             | Dashboard, API and ingest port on the host.               |
-| `TRUST_PROXY`                            | (empty)            | Actual proxy IPs/CIDRs; empty ignores forwarding headers. |
-| `CORS_ORIGINS`                           | (empty in Compose) | Exact browser origins; empty is same-origin only.         |
-| `INGEST_REQUESTS_PER_MINUTE`             | `120`              | Backend ingest requests per minute per application.       |
-| `BROWSER_REQUESTS_PER_MINUTE`            | `600`              | Browser beacons per minute per browser app.               |
-| `BROWSER_REQUESTS_PER_CLIENT_PER_MINUTE` | `30`               | Browser beacons per minute per browser app and client IP. |
-| `RETENTION_DAYS`                         | `14`               | Days of raw telemetry.                                    |
-| `AGGREGATE_RETENTION_DAYS`               | `90`               | Days of charts and stats.                                 |
+### 4. Production Deployment Guide
 
-For a TLS-terminating proxy, configure only its actual addresses in `TRUST_PROXY` and ensure it
-replaces `X-Forwarded-For` and `X-Forwarded-Proto`. Do not trust every address or a hop count.
-Use a private network and HTTPS before exposing the collector remotely. CORS does not authorize
-non-browser clients; API-key and session authentication still apply.
+1. **PostgreSQL & Dedicated Schema (`observe`)**
+   - Point `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_USER`, `DATABASE_PASSWORD`, `DATABASE_NAME` at your managed PostgreSQL instance (`AWS RDS` CA bundle is preloaded via `NODE_EXTRA_CA_CERTS`).
+   - All collector tables live in `DATABASE_SCHEMA` (default `observe`); Graphile Worker maintains `graphile_worker`.
+   - Grant the migration role `CREATE` on the database (or pre-create schemas `observe` and `graphile_worker`).
+2. **Run Migrations Before Traffic**
+   - In multi-replica deployments (Kubernetes / ECS), keep `DATABASE_MIGRATE_ON_START=false` on app pods and run the `migrator` target as a pre-deploy Job/init step:
+     ```sh
+     docker build --target migrator -t observe-migrator .
+     # Runs: node dist/database/migrate.js
+     ```
+     Or for existing API images, trigger a single one-off container with `DATABASE_MIGRATE_ON_START=true`.
+3. **HTTPS Reverse Proxy & `TRUST_PROXY`**
+   - Terminate TLS at Ingress / ALB / Nginx and expose the collector over HTTPS outside localhost.
+   - Set `TRUST_PROXY` to the **exact proxy IPs or CIDRs** (e.g., `10.0.0.0/8,172.16.0.0/12`). Never trust `*` or an unrestricted hop count.
+   - Set `CORS_ORIGINS` empty when using the bundled dashboard on the same origin, or to the exact dashboard origin(s) if served separately.
+   - Use `/api/health` (`GET`, unauthenticated `200 OK`) for Kubernetes liveness/readiness probes.
+4. **Telemetry & Network Hygiene**
+   - Restrict outbound network access and point `OBSERVE_ENDPOINT` at `http://127.0.0.1:3000` (loopback) if self-observation is enabled.
+   - Rate-limit budgets and login attempts are persisted atomically in PostgreSQL across all pods (`rate_limit_buckets`); configure identical rate-limit env vars across replicas.
+5. **SMTP for Users & Weekly Reports**
+   - Set `OBSERVE_DASHBOARD_URL` (public HTTPS URL of the dashboard) and `MAILER_SMTP_*` / `MAILER_FROM` so admins can invite users, reset passwords, and send weekly digests.
 
-The deployed collector's self-observation endpoint is explicitly loopback. Application telemetry can
-contain secrets and personal data: redact it before sending and restrict collector network egress.
-Login, ingest and browser beacon budgets are shared through PostgreSQL, including across restarts and pods.
-Expired counter rows are cleaned hourly in batches; no Redis service is needed.
+---
 
-## Connect your NestJS app
+## First Superadmin Bootstrap
 
-1. In the dashboard, **create a project** and **add an application** for each Nest service. Its first API
-   key is created with it: copy it right away, **the secret is shown only once**.
-2. Set the agent's environment:
+There is no public registration and no default password. Create the first **Superadmin** manually via SQL after migrations have run:
+
+1. Generate a compatible salted scrypt hash (`scrypt$32768$8$1$...`) for a password of **12–1024 characters**:
 
    ```sh
-   OBSERVE_ENDPOINT=http://<collector-host>:3000
-   OBSERVE_APP_KEY=YOUR_APP_KEY
-   OBSERVE_APP_SECRET=YOUR_APP_SECRET
+   node -e "const c=require('node:crypto'),pw=process.argv[1];if(!pw||pw.length<12)throw Error('Need >=12 chars');const s=c.randomBytes(16),k=c.scryptSync(pw,s,64,{N:32768,r:8,p:1,maxmem:64*1024*1024});console.log(['scrypt',32768,8,1,s.toString('base64url'),k.toString('base64url')].join('$'));" 'YourStrongTempPass123!'
    ```
 
-3. Register `ObserveModule` (the variables must be set before the app starts, e.g. `node --env-file=.env`):
+2. Edit [`deploy/bootstrap-superadmin.sql`](deploy/bootstrap-superadmin.sql) — replace `account_email`, `account_name`, and `REPLACE_WITH_SCRYPT_HASH` — and execute the transaction against your PostgreSQL collector DB (`observe` schema).
+3. Sign in on the dashboard and set a new password on the mandatory password-change screen. Subsequent users are invited by the Superadmin in **Settings → Access & users**.
 
-   ```ts
-   export const { ObserveModule, ObserveInstrument } = createObserveModule();
+---
 
-   @Module({
-     imports: [
-       ObserveModule.forRoot({
-         endpoint: process.env.OBSERVE_ENDPOINT,
-         appKey: process.env.OBSERVE_APP_KEY,
-         appSecret: process.env.OBSERVE_APP_SECRET,
-         serviceId: 'orders-api',
-         forwardLogs: true,
-       }),
-     ],
-   })
-   export class AppModule {}
-   ```
+## Environment Variables Reference
 
-[`examples/nest-inventory-api`](examples/nest-inventory-api) is a complete instrumented app whose endpoints
-call public APIs, so it produces multi-span traces, logs and errors to try the dashboard with.
+### Required vs Defaults Summary
 
-## Connect your web front end (Browser RUM)
+- **No env var is strictly hard-required to boot `apps/api`** (`validateEnv` provides local defaults matching `postgres:5432`, user/db/schema `observe`, password `observe`).
+- **Required in `deploy/docker-compose.yml`**: `POSTGRES_PASSWORD`.
+- **Required in Production**: `DATABASE_HOST`, `DATABASE_USER`, `DATABASE_PASSWORD`, `DATABASE_NAME` (real DB credentials), `TRUST_PROXY` (when behind a load balancer), `OBSERVE_DASHBOARD_URL` + `MAILER_SMTP_HOST` + `MAILER_FROM` (if managing users via email or sending weekly reports).
+- **Important Docker vs Local Dev difference**:
+  - In `Dockerfile` (`runner` image): `API_PORT=3000`, `DASHBOARD_DIR=/app/public`, `DATABASE_MIGRATE_ON_START=false`.
+  - Outside Docker (`Env` class defaults): `DASHBOARD_DIR` is unset (API-only), `DATABASE_MIGRATE_ON_START=true`, `CORS_ORIGINS=http://localhost:5173`.
 
-1. In the dashboard, open your project's **Browser** tab and create a browser app with its exact allowed
-   origins (`http(s)://host[:port]`) and retention (1–90 days).
-2. Copy the generated **public key** (`pk_…`). This key is safe to embed in the front-end bundle and can
-   only post beacons to `POST /browser/v1/:publicKey` (`text/plain`, no CORS preflight).
-3. Initialize `@nestjs/observe-browser` `0.1.2` pointing `endpoint` at the collector base URL (and enable
-   `tracePropagationTargets` only for your own API origins so `traceparent` links browser fetch spans to
-   backend requests). See [docs/browser.md](docs/browser.md) for the allowlist and wire details.
+### Complete Variable Reference
 
-## Security
+#### Database & Migrations
 
-The console requires individual users. There is no public registration and no shared-password fallback.
-The first **Superadmin** is created manually in the database; then Superadmin adds users in **Access & users**.
+| Variable                    | Required / Default                 | Description                                                         |
+| --------------------------- | ---------------------------------- | ------------------------------------------------------------------- |
+| `DATABASE_HOST`             | Default: `localhost`               | PostgreSQL hostname (`postgres` in Docker Compose).                 |
+| `DATABASE_PORT`             | Default: `5432`                    | PostgreSQL port (`1`–`65535`).                                      |
+| `DATABASE_USER`             | Default: `observe`                 | PostgreSQL username.                                                |
+| `DATABASE_PASSWORD`         | Default: `observe` (set in prod!)  | PostgreSQL password (`POSTGRES_PASSWORD` maps here in `deploy/`).   |
+| `DATABASE_NAME`             | Default: `observe`                 | PostgreSQL database name.                                           |
+| `DATABASE_SCHEMA`           | Default: `observe`                 | Dedicated schema for collector tables (`public` is never searched). |
+| `DATABASE_POOL_MAX`         | Default: `10`                      | Max connections in `pg` pool (`1`–`200`).                           |
+| `DATABASE_MIGRATE_ON_START` | `true` locally / `false` in Docker | Auto-run Kysely migrations on API boot (`true`/`false`).            |
 
-| Role       | Permissions                                                |
-| ---------- | ---------------------------------------------------------- |
-| Superadmin | Users, roles, collector settings and all Admin permissions |
-| Admin      | Projects, applications, API keys and telemetry             |
-| Viewer     | Read telemetry only                                        |
+#### Server, Networking & Frontend
 
-Every role can change its own password and end its own browser sessions. New users and password resets
-receive a random temporary password by email; it is never returned in API responses or shown to the operator.
-The user must replace it before accessing telemetry. A Superadmin cannot change their own role or active status.
-Disabling a user or resetting their password ends their sessions. Roles are read from the database on
-every protected request, across all API instances. The last active Superadmin cannot be disabled or demoted.
+| Variable        | Required / Default                                | Description                                                               |
+| --------------- | ------------------------------------------------- | ------------------------------------------------------------------------- |
+| `API_PORT`      | Default: `3000`                                   | HTTP listening port (`1`–`65535`).                                        |
+| `DASHBOARD_DIR` | Unset locally / `/app/public` in Docker           | Directory with built SPA served at `/`. Unset runs API-only.              |
+| `CORS_ORIGINS`  | `http://localhost:5173` locally / empty in Docker | Comma-separated exact browser origins. Empty allows same-origin only.     |
+| `TRUST_PROXY`   | Default: empty                                    | Comma-separated proxy IPs/CIDRs (e.g. `10.0.0.0/8`). Empty ignores `X-*`. |
+| `VITE_API_URL`  | `http://localhost:3000` locally / empty in Docker | Frontend build-time API base URL (empty = same-origin in Docker).         |
 
-### First Superadmin (manual SQL bootstrap)
+#### Retention, Rate Limits & Redaction
 
-Apply migrations first (`pnpm --filter api db:migrate`, or start Docker so its startup migration runs).
-Create the first Superadmin **only by manually executing SQL** in this collector's PostgreSQL database.
-The default collector schema is `observe` (`DATABASE_SCHEMA=observe`); `public` is not searched.
-Use [`deploy/bootstrap-superadmin.sql`](deploy/bootstrap-superadmin.sql) in your database client:
+| Variable                                 | Required / Default | Description                                                           |
+| ---------------------------------------- | ------------------ | --------------------------------------------------------------------- |
+| `RETENTION_DAYS`                         | Default: `14`      | Days to keep raw partitioned telemetry before dropping (`1`–`3650`).  |
+| `AGGREGATE_RETENTION_DAYS`               | Default: `90`      | Days to keep 1m/5m rollups and charts (`1`–`3650`).                   |
+| `INGEST_REQUESTS_PER_MINUTE`             | Default: `120`     | Shared ingest rate limit per application across all pods (`1`–`10k`). |
+| `BROWSER_REQUESTS_PER_MINUTE`            | Default: `600`     | Browser beacon limit per browser app per minute (`1`–`100k`).         |
+| `BROWSER_REQUESTS_PER_CLIENT_PER_MINUTE` | Default: `30`      | Browser beacon limit per browser app and client IP (`1`–`10k`).       |
+| `TELEMETRY_REDACT_KEYS`                  | Default: empty     | Comma-separated extra secret keys to redact (e.g. `email,phone`).     |
 
-1. Replace the email and display name.
-2. Replace `REPLACE_WITH_SCRYPT_HASH` with a unique salted hash in the application's
-   `scrypt$32768$8$1$<base64url-salt>$<base64url-key>` format (16-byte salt, 64-byte derived key).
-   Plaintext passwords, PostgreSQL login-password hashes and pgcrypto bcrypt hashes are not compatible.
-3. Execute the complete transaction against the collector database. It refuses to run if any user already exists.
-4. Sign in with the corresponding temporary password and replace it on the required password-change screen.
+#### Emails, Timezone & Weekly Worker
 
-There is no `pnpm` bootstrap command or public registration. The template creates an audit event and does
-not change telemetry or ingest keys. Subsequent users are created by the Superadmin through Access & users.
+| Variable                      | Required / Default | Description                                                                |
+| ----------------------------- | ------------------ | -------------------------------------------------------------------------- |
+| `APP_TIMEZONE`                | Default: `UTC`     | IANA timezone for weekly report windows (e.g. `Asia/Tbilisi`).             |
+| `COUNTRY`                     | Default: empty     | Optional 2-letter ISO country code context for weekly reports (e.g. `GE`). |
+| `WEEKLY_EMAIL_WORKER_ENABLED` | Default: `true`    | Enable Graphile Worker for weekly email reports (`true`/`false`).          |
+| `OBSERVE_DASHBOARD_URL`       | Default: empty     | Public dashboard URL used inside email links/buttons.                      |
+| `MAILER_SMTP_HOST`            | Default: empty     | SMTP host. Empty disables outbound emails without failing startup.         |
+| `MAILER_SMTP_PORT`            | Default: `587`     | SMTP port.                                                                 |
+| `MAILER_SMTP_USERNAME`        | Default: empty     | SMTP username (if auth required).                                          |
+| `MAILER_SMTP_PASSWORD`        | Default: empty     | SMTP password.                                                             |
+| `MAILER_FROM`                 | Default: empty     | Sender header, e.g. `"Observe <noreply@example.com>"`.                     |
 
-Migration `0019-console-users` adds `users`, `user_sessions` and `user_audit_events`. Cookies are
-HttpOnly/SameSite=Lax, Secure over trusted HTTPS; only a SHA-256 hash of each random session token is
-stored. Session lifetime remains configurable in Collector settings (1–365 days), and each user has at
-most 20 browser sessions.
+#### Self-Observation (Optional)
 
-Agents retain API-key access to `POST /applications/telemetry` and `POST /applications/profiles`, and browser
-SDKs post to `POST /browser/v1/:publicKey`; health and auth status/login/logout are public, while all
-other controllers require explicit permissions. Serve the dashboard over HTTPS outside localhost. Audit
-events record user security actions and actor/target IDs, without password or session credentials.
+| Variable             | Required / Default                         | Description                                                              |
+| -------------------- | ------------------------------------------ | ------------------------------------------------------------------------ |
+| `OBSERVE_ENDPOINT`   | Unset / `http://127.0.0.1:3000` in Compose | Collector URL where this instance sends self-telemetry.                  |
+| `OBSERVE_APP_KEY`    | Unset                                      | Optional explicit API key (otherwise controlled via Collector settings). |
+| `OBSERVE_APP_SECRET` | Unset                                      | Optional explicit API secret matching `OBSERVE_APP_KEY`.                 |
 
-### Shared limits and telemetry redaction
+#### Local `deploy/docker-compose.yml` Overrides
 
-- Login allows ten attempts per client in a 15-minute window. A successful sign-in resets its counter.
-  Equivalent IPv4/IPv6 addresses share a counter; stored login bucket keys contain a SHA-256 IP hash.
-- Both authenticated backend ingest endpoints share `INGEST_REQUESTS_PER_MINUTE` (default `120`) per
-  application across all API keys and pods. Browser beacons enforce `BROWSER_REQUESTS_PER_MINUTE` (default
-  `600`) per browser app and `BROWSER_REQUESTS_PER_CLIENT_PER_MINUTE` (default `30`) per browser app and
-  client IP. Invalid batches also consume budget. Rejected requests return `429` and `Retry-After`; a
-  counter storage failure returns `503` instead of silently disabling the limit.
-- Configure the same limits on every pod. Counter reservations are one atomic database statement and use
-  database time (`rate_limit_buckets`, migration `0018-rate-limit-buckets`).
-- Before new telemetry/profiles are stored, built-in secret keys (passwords, authorization/cookie headers,
-  API keys, tokens and private keys) are replaced with `[REDACTED]`. Common credential forms in log text,
-  JSON log strings and URL query/user-info values are covered too. Browser beacons are rebuilt from an
-  allowlist in `src/browser/domain/browser-batch.ts`.
-- `TELEMETRY_REDACT_KEYS=email,phone` extends the structured-key and key/value rules. Extra keys do not
-  remove built-in rules. Ordinary account identifiers and email/phone fields are preserved by default.
-- This is defense in depth, not a universal PII/secret detector. Opaque text and unknown secret formats
-  still need redaction in the sending application.
-- Expired request-limit buckets are eligible for cleanup one hour after expiry. Each hourly pass removes
-  up to 1000 rows; `SKIP LOCKED` lets pods process separate rows without locking active counters.
+| Variable               | Required / Default   | Description                                                          |
+| ---------------------- | -------------------- | -------------------------------------------------------------------- |
+| `POSTGRES_PASSWORD`    | **Required**         | Passed to Postgres container and `DATABASE_PASSWORD` in Compose.     |
+| `POSTGRES_PORT`        | Default: `5432`      | Localhost Postgres port in root `docker-compose.yml` (`pnpm db:up`). |
+| `OBSERVE_BIND_ADDRESS` | Default: `127.0.0.1` | Host IP published by `deploy/docker-compose.yml`.                    |
+| `OBSERVE_PORT`         | Default: `4500`      | Host port mapped to container port `3000`.                           |
+| `OBSERVE_VERSION`      | Default: `local`     | Local Docker image tag built by `deploy/docker-compose.yml`.         |
 
-## Weekly email reports
+---
 
-Superadmin configures **Collector settings → Weekly email report**. One global list (up to 20 email
-addresses, entered one per line) receives a combined report for every project. Clear the list to stop
-sending. Preview uses real aggregates and never sends mail. Admin and Viewer cannot read or change this
-configuration.
+## Integrate Your NestJS Backend
 
-The report covers the previous complete Monday-to-Monday week in `APP_TIMEZONE`, compared with the week
-before: requests, request error rate, histogram-based p95, and the three slowest HTTP operations by p95.
-It contains no billing quota, plan text, tracking pixels, hosted fonts or externally loaded images.
+1. In the dashboard, create a **Project** (one per environment, e.g. `local`, `staging`, `prod`) and add an **Application** per service. Copy the API key & secret immediately (**shown once**).
+2. Pass `instrument` when creating the NestJS app (`main.ts`) and register `ObserveModule.forRoot(...)`:
 
-```env
-COUNTRY=GE
-APP_TIMEZONE=Asia/Tbilisi
-WEEKLY_EMAIL_WORKER_ENABLED=true
-OBSERVE_DASHBOARD_URL=https://monitor.example.com
-MAILER_SMTP_HOST=smtp.example.com
-MAILER_SMTP_PORT=587
-MAILER_SMTP_USERNAME=
-MAILER_SMTP_PASSWORD=
-MAILER_FROM="Observe <noreply@example.com>"
+```ts
+// observe.ts
+import { createObserveModule } from '@nestjs/observe';
+
+export const { ObserveModule, ObserveInstrument } = createObserveModule();
 ```
 
-`APP_TIMEZONE` is an IANA timezone (e.g. `Asia/Tbilisi`, `Asia/Tashkent`, `Europe/Berlin`), not a fixed
-UTC offset. The schedule is Monday 09:00 in that timezone, including DST. `COUNTRY` supplies optional
-two-letter country context and does not override the timezone. Defaults are `UTC` and no country.
-Changing the deployment timezone affects future reports; a local week label already prepared is not
-prepared again. The email button uses `OBSERVE_DASHBOARD_URL`, never a request header.
-
-Graphile Worker uses the existing PostgreSQL database and its own `graphile_worker` schema; no Redis or
-RabbitMQ is needed. Application migration `0020-weekly-email` creates singleton settings, immutable report
-snapshots and delivery history. Set `WEEKLY_EMAIL_WORKER_ENABLED=false` to disable the worker in a
-deployment. Empty SMTP settings do not stop the API; no report is prepared until SMTP and
-`OBSERVE_DASHBOARD_URL` are set and at least one recipient exists.
-
-### User password emails
-
-User creation and password reset use `MAILER_SMTP_*`, `MAILER_FROM` and `OBSERVE_DASHBOARD_URL`. They
-do not depend on the weekly email worker being enabled or having report recipients. SMTP configuration
-must be ready before an operator can create a user or reset another user's password.
-
-Creation/reset, session revocation and the audit record commit only after SMTP accepts the message; known
-mail failures roll back the database transaction. The temporary credential is never persisted as
-plaintext, included in a job, logged or returned through the API. Every role with
-`must_change_password=true` is denied dashboard reads and writes until the password is replaced; own
-security actions and logout remain available.
-
-### Dedicated PostgreSQL schema
-
-`DATABASE_SCHEMA=observe` applies to every API and email-worker connection. All collector tables,
-partitions, histogram helpers and Kysely migration metadata live in that schema. Graphile maintains its
-own `graphile_worker` schema. The migration role needs `CREATE` on the database (or the DBA can
-pre-create and grant the schema); runtime roles need `USAGE` and the appropriate object privileges.
-
-For an existing installation in `public`, stop **all** collector API/worker instances, take a database
-backup, then manually run [`deploy/move-public-to-observe.sql`](deploy/move-public-to-observe.sql) in the
-collector database before setting `DATABASE_SCHEMA=observe` and restarting.
-
-### Project management
-
-Users with project-management permission can open a project's settings directly from the gear action on
-its card, including a project without applications. Names can change regardless of telemetry; the slug
-and existing dashboard URLs remain stable.
-
-Project deletion is allowed only when none of its current applications have stored telemetry across all
-dates (`409 PROJECT_NOT_EMPTY` otherwise). Empty applications and their API keys are removed with an
-empty project.
-
-### Release checks
-
-GitHub release checks and the Updates settings panel have been removed. The collector does not make
-outbound release-check requests, expose `/api/updates` routes or use `UPDATE_CHECK`. Existing
-`update_check` rows and migration `0013` remain as inactive historical database state.
-
-## Development
-
-Requires Node 26 LTS (`26.13.0` in `.nvmrc`), pnpm `12.17.0` and Docker for local PostgreSQL.
-
-```sh
-cp .env.example .env
-pnpm install
-pnpm db:up     # PostgreSQL on localhost:5432
-pnpm dev       # API on :3000 (Swagger at /api/docs), dashboard on :5173
+```ts
+// main.ts
+const app = await NestFactory.create(AppModule, {
+  instrument: ObserveInstrument,
+});
 ```
 
-Other scripts: `pnpm build`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm format` and
-`pnpm api:generate` (regenerates `apps/api/openapi.json` and the dashboard's client). `pnpm --filter web dev:demo`
-runs the dashboard locally on generated data without a backend. Conventions for contributors and coding
-agents are in [AGENTS.md](AGENTS.md).
+```ts
+// app.module.ts
+@Module({
+  imports: [
+    ObserveModule.forRoot({
+      enabled: process.env.OBSERVE_ENABLED === 'true',
+      endpoint: process.env.OBSERVE_ENDPOINT, // e.g. http://localhost:4500 or http://observe:3000
+      appKey: process.env.OBSERVE_APP_KEY,
+      appSecret: process.env.OBSERVE_APP_SECRET,
+      serviceId: 'orders-api',
+      forwardLogs: true,
+      sourceContext: { linesOfContext: 5, maxFrames: 5, sourceMaps: true },
+    }),
+  ],
+})
+export class AppModule {}
+```
 
-## Docs
+See [`examples/nest-inventory-api`](examples/nest-inventory-api) for a complete working NestJS service.
 
-- [docs/protocol.md](docs/protocol.md): the `@nestjs/observe` wire protocol.
-- [docs/browser.md](docs/browser.md): browser RUM ingest (`@nestjs/observe-browser` `0.1.2`).
-- [docs/adr](docs/adr): architecture decisions.
-- [TODO.md](TODO.md): telemetry that is stored but not shown yet.
+## Integrate Your Frontend (Browser RUM)
 
-## License
+1. Open your project's **Browser** tab, add a browser app with exact allowed origins (`http://localhost:5173`, `https://app.example.com`) and copy its public key (`pk_…`).
+2. Initialize `@nestjs/observe-browser` `0.1.2` before rendering your app:
 
-[MIT](LICENSE).
+```ts
+import { initBrowserObserve } from '@nestjs/observe-browser';
+
+initBrowserObserve({
+  endpoint: import.meta.env.VITE_OBSERVE_ENDPOINT, // Collector URL (e.g. https://observe.example.com)
+  publicKey: import.meta.env.VITE_OBSERVE_PUBLIC_KEY, // pk_...
+  release: import.meta.env.VITE_APP_VERSION,
+  tracePropagationTargets: [/^https:\/\/api\.example\.com/], // Attach `traceparent` to your own API only
+});
+```
+
+Beacons are sent to `POST /browser/v1/:publicKey` (`text/plain`, `credentials: "omit"`). See [docs/browser.md](docs/browser.md) for full details.
+
+---
+
+## Security & Retention
+
+- **PII & secret redaction**: Built-in secret keys (`password`, `authorization`, `cookie`, API keys, tokens, private keys), URL query secrets and SQL/code-frame secrets are scrubbed on ingestion; extend with `TELEMETRY_REDACT_KEYS`.
+- **RBAC & sessions**: `HttpOnly`, `SameSite=Lax`, SHA-256 hashed session tokens; disabling or resetting a user revokes active sessions across all pods.
+- **Rate limiting**: Login is throttled per IP (`10` failed attempts / 15 min). Ingest & browser beacon rate limits return `429` + `Retry-After` and fail closed (`503`) if DB storage is unavailable.
+
+## Weekly Email Reports & SMTP
+
+Superadmins configure recipients in **Settings → Weekly email report** (up to 20 emails). Every Monday at `09:00` in `APP_TIMEZONE`, Graphile Worker compiles requests, error rate, p95 latency and top slowest operations for the prior Monday–Monday window. User creation and password resets require `MAILER_SMTP_*`, `MAILER_FROM` and `OBSERVE_DASHBOARD_URL` to be configured.
+
+## Docs & License
+
+- [docs/protocol.md](docs/protocol.md) · `@nestjs/observe` wire protocol
+- [docs/browser.md](docs/browser.md) · `@nestjs/observe-browser` `0.1.2` RUM integration
+- [docs/adr](docs/adr) · architecture decision records
+- [MIT License](LICENSE)

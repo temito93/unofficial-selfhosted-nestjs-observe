@@ -4,15 +4,21 @@ import {
   InputFilter,
   OptionFilter,
 } from '@/components/data/filters';
-import { LoadMore } from '@/components/data/load-more';
 import { ScopeControls } from '@/components/layout/scope-controls';
 import { Page, PageHeader } from '@/components/page';
-import { EmptyState, NoTelemetryHint } from '@/components/states';
+import {
+  EmptyState,
+  InlineSpinner,
+  NoTelemetryHint,
+} from '@/components/states';
+import { Button } from '@/components/ui/button';
 import { ProjectTitle } from '@/features/projects/project-title';
 import { shortId } from '@/lib/format';
 import { useScope, useTypedSearch } from '@/lib/scope-hooks';
 import { useSuspenseInfiniteQuery } from '@tanstack/react-query';
-import { useCallback } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { classifyLogCategory, type LogCategory } from './log-density';
+import { LogDensityChart } from './log-density-chart';
 import { LogStream } from './log-stream';
 import { LOG_LEVELS, logsQueryOptions, type LogFilters } from './queries';
 import { logsSearch } from './search';
@@ -25,8 +31,19 @@ const LEVEL_OPTIONS = LOG_LEVELS.map((level) => ({
 export function LogsPage() {
   const scope = useScope();
   const [filters, setSearch] = useTypedSearch(logsSearch);
+  const [categoryFilter, setCategoryFilter] = useState<LogCategory>('all');
   const query = useSuspenseInfiniteQuery(logsQueryOptions(scope, filters));
-  const logs = query.data.pages.flatMap((page) => page.items);
+  const logs = useMemo(
+    () => query.data.pages.flatMap((page) => page.items),
+    [query.data.pages],
+  );
+
+  const visibleLogs = useMemo(() => {
+    if (categoryFilter === 'all') return logs;
+    return logs.filter(
+      (log) => classifyLogCategory(log.level) === categoryFilter,
+    );
+  }, [logs, categoryFilter]);
 
   const setFilter = useCallback(
     (patch: Partial<LogFilters>) => setSearch(patch),
@@ -43,23 +60,14 @@ export function LogsPage() {
   return (
     <Page>
       <PageHeader>
-        <ProjectTitle subtitle="Search log lines and jump to the trace behind each one.">
+        <ProjectTitle subtitle="Every line your services wrote, tied to its trace.">
           Logs
         </ProjectTitle>
         <ScopeControls />
       </PageHeader>
 
       <div className="flex flex-col gap-3">
-        <FilterBar
-          aside={
-            <DebouncedInput
-              key={`q:${filters.q ?? ''}`}
-              value={filters.q ?? ''}
-              onCommit={commitQuery}
-              aria-label="Search log text"
-            />
-          }
-        >
+        <FilterBar>
           <OptionFilter
             label="Level"
             value={filters.level}
@@ -81,6 +89,14 @@ export function LogsPage() {
           />
         </FilterBar>
 
+        <DebouncedInput
+          key={`q:${filters.q ?? ''}`}
+          value={filters.q ?? ''}
+          onCommit={commitQuery}
+          aria-label="Search log text"
+          className="w-full sm:w-full"
+        />
+
         {logs.length === 0 ? (
           <EmptyState
             title={
@@ -101,15 +117,33 @@ export function LogsPage() {
           </EmptyState>
         ) : (
           <LogStream
-            logs={logs}
-            footer={
-              <LoadMore
-                shown={logs.length}
-                label="Load older logs"
-                hasNextPage={query.hasNextPage}
-                isFetchingNextPage={query.isFetchingNextPage}
-                fetchNextPage={query.fetchNextPage}
+            logs={visibleLogs}
+            highlightQuery={filters.q}
+            header={
+              <LogDensityChart
+                logs={logs}
+                activeCategory={categoryFilter}
+                onSelectCategory={setCategoryFilter}
               />
+            }
+            footer={
+              query.hasNextPage ? (
+                <Button
+                  variant="inverse"
+                  size="sm"
+                  disabled={query.isFetchingNextPage}
+                  onClick={() => void query.fetchNextPage()}
+                  className="rounded-full px-5 font-mono text-xs font-semibold tracking-wider uppercase"
+                >
+                  {query.isFetchingNextPage ? <InlineSpinner /> : null}
+                  Load older logs
+                </Button>
+              ) : (
+                <span className="font-mono text-xs text-muted-foreground uppercase">
+                  {visibleLogs.length}{' '}
+                  {visibleLogs.length === 1 ? 'line' : 'lines'} · End of results
+                </span>
+              )
             }
           />
         )}

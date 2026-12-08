@@ -89,7 +89,11 @@ export function OperationPage() {
                 <FailureRate rate={overview.requests.errorRate} />
               </KeyValue>
               <KeyValue label="Last call">
-                {stats ? <RelativeTime iso={stats.lastSeenAt} /> : '–'}
+                {stats ? (
+                  <RelativeTime iso={stats.lastSeenAt} variant="full" />
+                ) : (
+                  '–'
+                )}
               </KeyValue>
             </KeyValueList>
           </PanelBody>

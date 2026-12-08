@@ -17,6 +17,8 @@ const SUMMARY_KEYS = [
   'target',
 ];
 
+const SQL_KEYS = ['db.statement', 'statement', 'sql', 'query'];
+
 export function spanKind(span: TraceSpanDto): SpanKind {
   const keys = Object.keys(span.tags);
   if (keys.some((key) => DB_KEY.test(key))) return 'db';
@@ -39,6 +41,14 @@ export function spanSummary(tags: TraceSpanDto['tags']): string | null {
   return null;
 }
 
+export function extractSqlStatement(tags: TraceSpanDto['tags']): string | null {
+  for (const key of SQL_KEYS) {
+    const value = tags[key];
+    if (typeof value === 'string' && value.trim()) return value;
+  }
+  return null;
+}
+
 export function spanFailed(span: TraceSpanDto): boolean {
   return span.error !== null && span.error !== false;
 }
@@ -51,6 +61,38 @@ export interface FlatSpan {
   /** Absolute start offset in ms, inherited from the parent when missing. */
   start: number;
   duration: number | null;
+  selfMs: number;
+}
+
+export function computeSelfTime(span: TraceSpanDto, parentStart = 0): number {
+  const total = span.durationMs ?? 0;
+  if (total <= 0) return 0;
+  if (span.children.length === 0) return total;
+  const selfStart = span.startOffsetMs ?? parentStart;
+  const intervals: Array<[number, number]> = [];
+  for (const child of span.children) {
+    const dur = child.durationMs ?? 0;
+    if (dur <= 0) continue;
+    const cs = child.startOffsetMs ?? selfStart;
+    intervals.push([cs, cs + dur]);
+  }
+  if (intervals.length === 0) return total;
+  intervals.sort((a, b) => a[0] - b[0]);
+  let covered = 0;
+  let curStart = intervals[0][0];
+  let curEnd = intervals[0][1];
+  for (let i = 1; i < intervals.length; i++) {
+    const [s, e] = intervals[i];
+    if (s <= curEnd) {
+      curEnd = Math.max(curEnd, e);
+    } else {
+      covered += curEnd - curStart;
+      curStart = s;
+      curEnd = e;
+    }
+  }
+  covered += curEnd - curStart;
+  return Math.max(0, total - covered);
 }
 
 /** Flattens the span tree in display order, skipping children of collapsed rows. */
@@ -68,7 +110,8 @@ export function flattenSpans(
     nodes.forEach((span, index) => {
       const id = parentId ? `${parentId}.${index}` : String(index);
       const start = span.startOffsetMs ?? parentStart;
-      rows.push({ id, span, depth, start, duration: span.durationMs });
+      const selfMs = computeSelfTime(span, start);
+      rows.push({ id, span, depth, start, duration: span.durationMs, selfMs });
       if (span.children.length > 0 && !collapsed.has(id)) {
         visit(span.children, depth + 1, id, start);
       }
@@ -76,6 +119,43 @@ export function flattenSpans(
   };
   visit(spans, 0, '', 0);
   return rows;
+}
+
+export function flattenAllSpans(spans: readonly TraceSpanDto[]): FlatSpan[] {
+  return flattenSpans(spans, new Set());
+}
+
+export function findCriticalPathIds(
+  spans: readonly TraceSpanDto[],
+): Set<string> {
+  const path = new Set<string>();
+  function pickHeaviest(
+    nodes: readonly TraceSpanDto[],
+    parentId: string,
+    parentStart: number,
+  ): void {
+    if (nodes.length === 0) return;
+    let bestIdx = 0;
+    let bestScore = -1;
+    nodes.forEach((span, index) => {
+      const start = span.startOffsetMs ?? parentStart;
+      const end = start + (span.durationMs ?? 0);
+      const score = (span.durationMs ?? 0) * 1000 + end;
+      if (score > bestScore) {
+        bestScore = score;
+        bestIdx = index;
+      }
+    });
+    const chosen = nodes[bestIdx];
+    const id = parentId ? `${parentId}.${bestIdx}` : String(bestIdx);
+    path.add(id);
+    const start = chosen.startOffsetMs ?? parentStart;
+    if (chosen.children.length > 0) {
+      pickHeaviest(chosen.children, id, start);
+    }
+  }
+  pickHeaviest(spans, '', 0);
+  return path;
 }
 
 export function countSpans(spans: readonly TraceSpanDto[]): number {

@@ -6,7 +6,7 @@ import {
   KeyValueList,
   RecordList,
 } from '@/components/data/key-value';
-import { DottedName } from '@/components/data/metric-cells';
+import { DottedName, Duration } from '@/components/data/metric-cells';
 import { RelativeTime } from '@/components/data/relative-time';
 import { Page, PageActions, PageHeader } from '@/components/page';
 import { Panel, PanelBody, PanelHeader } from '@/components/panel';
@@ -90,7 +90,7 @@ export function JobDetailPage() {
               </KeyValue>
             ) : null}
             <KeyValue label="Duration">
-              {formatDuration(job.durationMs)}
+              <Duration ms={job.durationMs} highlightSlow />
             </KeyValue>
             <KeyValue label="Wait">{formatDuration(job.waitMs)}</KeyValue>
             <KeyValue label="Attempts">

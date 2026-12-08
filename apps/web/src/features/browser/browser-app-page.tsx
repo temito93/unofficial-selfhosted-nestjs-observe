@@ -1,3 +1,4 @@
+import { MethodBadge, StatusCodeBadge } from '@/components/data/badges';
 import { MessageRow, NumCell, TableFrame } from '@/components/data/data-table';
 import { RelativeTime } from '@/components/data/relative-time';
 import { Page, PageActions, PageHeader } from '@/components/page';
@@ -22,6 +23,7 @@ import { paths } from '@/lib/paths';
 import { useProjectRef } from '@/lib/scope-hooks';
 import { cn } from '@/lib/utils';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
+import { ArrowUpRightIcon } from 'lucide-react';
 import { Fragment, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router';
 import {
@@ -48,6 +50,30 @@ const RATING_CLASS = {
   'needs-improvement': 'text-amber-500',
   poor: 'text-red-500',
 } as const;
+
+const HTTP_METHODS = new Set([
+  'GET',
+  'POST',
+  'PUT',
+  'PATCH',
+  'DELETE',
+  'HEAD',
+  'OPTIONS',
+]);
+
+function splitRequestName(name: string): {
+  method: string | null;
+  path: string;
+} {
+  const spaceAt = name.indexOf(' ');
+  if (spaceAt > 0) {
+    const candidate = name.slice(0, spaceAt).toUpperCase();
+    if (HTTP_METHODS.has(candidate)) {
+      return { method: candidate, path: name.slice(spaceAt + 1) };
+    }
+  }
+  return { method: null, path: name };
+}
 
 function Vital({
   name,
@@ -295,51 +321,65 @@ export function BrowserAppPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Request</TableHead>
                 <TableHead>Page route</TableHead>
+                <TableHead>Backend endpoint</TableHead>
                 <TableHead className="text-right">Status</TableHead>
                 <TableHead className="text-right">Duration</TableHead>
-                <TableHead>Backend request</TableHead>
+                <TableHead>Backend trace</TableHead>
                 <TableHead>When</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {(requests.data ?? []).map((request) => (
-                <TableRow key={request.spanId}>
-                  <TableCell className="font-mono text-xs">
-                    {request.name}
-                    {request.host ? (
-                      <span className="ml-2 text-muted-foreground">
-                        {request.host}
+              {(requests.data ?? []).map((request) => {
+                const { method, path } = splitRequestName(request.name);
+                return (
+                  <TableRow key={request.spanId}>
+                    <TableCell className="font-mono text-xs text-foreground">
+                      {request.route}
+                    </TableCell>
+                    <TableCell className="font-mono text-xs">
+                      <span className="inline-flex flex-wrap items-center gap-2">
+                        <span className="text-muted-foreground/60" aria-hidden>
+                          →
+                        </span>
+                        <MethodBadge method={method} />
+                        <span>{path}</span>
+                        {request.host ? (
+                          <span className="text-muted-foreground">
+                            {request.host}
+                          </span>
+                        ) : null}
                       </span>
-                    ) : null}
-                  </TableCell>
-                  <TableCell className="font-mono text-xs">
-                    {request.route}
-                  </TableCell>
-                  <NumCell>{request.statusCode || '—'}</NumCell>
-                  <NumCell>{formatDuration(request.durationMs)}</NumCell>
-                  <TableCell className="text-xs">
-                    {request.backend ? (
-                      <ScopedLink
-                        to={paths.request(project, request.backend.requestId)}
-                        className="font-mono text-primary hover:underline"
-                      >
-                        {request.backend.applicationName} ·{' '}
-                        {request.backend.statusCode ?? '—'} ·{' '}
-                        {formatDuration(request.backend.durationMs)}
-                      </ScopedLink>
-                    ) : (
-                      <span className="text-muted-foreground">
-                        {request.propagated ? 'not found' : 'no traceparent'}
-                      </span>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <RelativeTime iso={request.startedAt} />
-                  </TableCell>
-                </TableRow>
-              ))}
+                    </TableCell>
+                    <NumCell>
+                      <StatusCodeBadge code={request.statusCode || null} />
+                    </NumCell>
+                    <NumCell>{formatDuration(request.durationMs)}</NumCell>
+                    <TableCell className="text-xs">
+                      {request.backend ? (
+                        <ScopedLink
+                          to={paths.request(project, request.backend.requestId)}
+                          className="inline-flex items-center gap-1 font-mono text-primary hover:underline"
+                        >
+                          <span>
+                            {request.backend.applicationName} ·{' '}
+                            {request.backend.statusCode ?? '—'} ·{' '}
+                            {formatDuration(request.backend.durationMs)}
+                          </span>
+                          <ArrowUpRightIcon className="size-3" />
+                        </ScopedLink>
+                      ) : (
+                        <span className="text-muted-foreground">
+                          {request.propagated ? 'not found' : 'no traceparent'}
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <RelativeTime iso={request.startedAt} />
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
               {requests.data?.length === 0 ? (
                 <MessageRow colSpan={6}>No requests in this window</MessageRow>
               ) : null}

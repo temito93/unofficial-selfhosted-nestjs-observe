@@ -6,7 +6,7 @@ import {
 import type { MapDto, MapEdgeDto, MapNodeDto } from '@/lib/api/generated/api';
 import { formatCount, formatDuration, formatRate } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { useMemo, type CSSProperties } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import {
   layoutMap,
   MAP_SIZES,
@@ -30,9 +30,25 @@ import { useElementWidth } from './use-element-width';
 const isHanging = (node: MapNodeDto) =>
   node.kind === 'database' || node.kind === 'external';
 
+const edgeKeyOf = (edge: Pick<MapEdgeDto, 'source' | 'target'>) =>
+  `${edge.source}>${edge.target}`;
+
 /** The map drawn left to right: links as SVG paths under the nodes as HTML. */
-export function MapGraph({ map }: { map: MapDto }) {
+export function MapGraph({
+  map,
+  selectedNodeId,
+  onSelectNode,
+  zoom = 1,
+}: {
+  map: MapDto;
+  selectedNodeId: string | null;
+  onSelectNode: (id: string) => void;
+  zoom?: number;
+}) {
   const [ref, width] = useElementWidth<HTMLDivElement>();
+  const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
+  const [hoveredEdgeKey, setHoveredEdgeKey] = useState<string | null>(null);
+
   const layout = useMemo(
     () =>
       layoutMap(map.nodes, map.edges, {
@@ -50,49 +66,116 @@ export function MapGraph({ map }: { map: MapDto }) {
     [map.edges],
   );
 
+  const { highlightedNodes, highlightedEdges } = useMemo(() => {
+    if (hoveredNodeId) {
+      const nodes = new Set<string>([hoveredNodeId]);
+      const edges = new Set<string>();
+      for (const edge of map.edges) {
+        if (edge.source === hoveredNodeId || edge.target === hoveredNodeId) {
+          edges.add(edgeKeyOf(edge));
+          nodes.add(edge.source);
+          nodes.add(edge.target);
+        }
+      }
+      return { highlightedNodes: nodes, highlightedEdges: edges };
+    }
+    if (hoveredEdgeKey) {
+      const match = map.edges.find(
+        (edge) => edgeKeyOf(edge) === hoveredEdgeKey,
+      );
+      if (match) {
+        return {
+          highlightedNodes: new Set<string>([match.source, match.target]),
+          highlightedEdges: new Set<string>([hoveredEdgeKey]),
+        };
+      }
+    }
+    return {
+      highlightedNodes: null as Set<string> | null,
+      highlightedEdges: null as Set<string> | null,
+    };
+  }, [hoveredNodeId, hoveredEdgeKey, map.edges]);
+
   return (
     <div ref={ref} className="overflow-x-auto">
       <div
-        className="relative mx-auto"
-        style={{ width: layout.width, height: layout.height }}
+        className="relative mx-auto overflow-hidden"
+        style={{
+          width: Math.ceil(layout.width * zoom),
+          height: Math.ceil(layout.height * zoom),
+        }}
       >
-        {layout.columns.map((x, i) => (
-          <div
-            key={x}
-            aria-hidden
-            className="absolute inset-y-2.5 border-l border-dashed border-map-guide"
-            style={{ left: x }}
-          >
-            <span className="absolute top-0 left-2 font-mono text-[10px] tracking-[1.2px] text-map-guide-label">
-              {String(i + 1).padStart(2, '0')}
-            </span>
-          </div>
-        ))}
-        <svg
-          className="absolute inset-0 overflow-visible"
-          width={layout.width}
-          height={layout.height}
+        <div
+          className="relative"
+          style={{
+            width: layout.width,
+            height: layout.height,
+            transform: `scale(${zoom})`,
+            transformOrigin: '0 0',
+          }}
         >
-          {layout.edges.map((placed) => (
-            <MapEdge
-              key={`${placed.edge.source}>${placed.edge.target}`}
-              placed={placed}
-              width={edgeWidth(placed.edge.count, busiest)}
-              title={edgeTitle(
-                placed.edge,
-                labels.get(placed.edge.source) ?? placed.edge.source,
-                labels.get(placed.edge.target) ?? placed.edge.target,
-              )}
-            />
+          {layout.columns.map((x, i) => (
+            <div
+              key={x}
+              aria-hidden
+              className="absolute inset-y-2.5 border-l border-dashed border-map-guide"
+              style={{ left: x }}
+            >
+              <span className="absolute top-0 left-2 font-mono text-[10px] tracking-[1.2px] text-map-guide-label">
+                {String(i + 1).padStart(2, '0')}
+              </span>
+            </div>
           ))}
-        </svg>
-        {layout.nodes.map((placed) =>
-          placed.attached ? (
-            <HangingNode key={placed.node.id} placed={placed} />
-          ) : (
-            <ColumnNode key={placed.node.id} placed={placed} />
-          ),
-        )}
+          <svg
+            className="absolute inset-0 overflow-visible"
+            width={layout.width}
+            height={layout.height}
+          >
+            {layout.edges.map((placed) => {
+              const key = edgeKeyOf(placed.edge);
+              const dimmed =
+                highlightedEdges !== null && !highlightedEdges.has(key);
+              const emphasized =
+                highlightedEdges !== null && highlightedEdges.has(key);
+              return (
+                <MapEdge
+                  key={key}
+                  placed={placed}
+                  width={edgeWidth(placed.edge.count, busiest)}
+                  dimmed={dimmed}
+                  emphasized={emphasized}
+                  onHoverChange={(hovering) =>
+                    setHoveredEdgeKey(hovering ? key : null)
+                  }
+                  title={edgeTitle(
+                    placed.edge,
+                    labels.get(placed.edge.source) ?? placed.edge.source,
+                    labels.get(placed.edge.target) ?? placed.edge.target,
+                  )}
+                />
+              );
+            })}
+          </svg>
+          {layout.nodes.map((placed) => {
+            const id = placed.node.id;
+            const dimmed =
+              highlightedNodes !== null && !highlightedNodes.has(id);
+            const active = hoveredNodeId === id || selectedNodeId === id;
+            const props = {
+              placed,
+              dimmed,
+              active,
+              onHoverChange: (hovering: boolean) =>
+                setHoveredNodeId(hovering ? id : null),
+              onSelect: () => onSelectNode(id),
+            };
+            return placed.attached ? (
+              <HangingNode key={id} {...props} />
+            ) : (
+              <ColumnNode key={id} {...props} />
+            );
+          })}
+        </div>
       </div>
     </div>
   );
@@ -107,22 +190,33 @@ function MapEdge({
   placed: { edge, path, route },
   title,
   width,
+  dimmed,
+  emphasized,
+  onHoverChange,
 }: {
   placed: PlacedEdge<MapEdgeDto>;
   title: string;
   width: number;
+  dimmed: boolean;
+  emphasized: boolean;
+  onHoverChange: (hovering: boolean) => void;
 }) {
   const { track, comet } = edgeColors(edge);
   // Slower comets on long loops; the tail is a few short dashes riding the same path.
   const duration = route === 'back' ? '6s' : '3.2s';
   return (
-    <g>
+    <g
+      className="transition-opacity duration-200"
+      style={{ opacity: dimmed ? 0.14 : 1 }}
+      onMouseEnter={() => onHoverChange(true)}
+      onMouseLeave={() => onHoverChange(false)}
+    >
       <title>{title}</title>
       <path
         d={path}
         fill="none"
         stroke={track}
-        strokeWidth={width}
+        strokeWidth={emphasized ? width + 0.8 : width}
         strokeDasharray={edge.inferred ? '1 6' : undefined}
         strokeLinecap="round"
       />
@@ -168,7 +262,13 @@ function MapEdge({
 }
 
 /** The icon tile: shape and border by kind, color by health. */
-function NodeTile({ placed }: { placed: PlacedNode<MapNodeDto> }) {
+function NodeTile({
+  placed,
+  active,
+}: {
+  placed: PlacedNode<MapNodeDto>;
+  active: boolean;
+}) {
   const { node, size } = placed;
   const Icon = NODE_ICONS[node.kind];
   const health = healthOf(node);
@@ -177,16 +277,25 @@ function NodeTile({ placed }: { placed: PlacedNode<MapNodeDto> }) {
     <Tooltip>
       <TooltipTrigger asChild>
         <span
-          tabIndex={0}
-          aria-label={`${NODE_KIND_LABELS[node.kind]} ${node.label}`}
           className={cn(
-            'relative flex shrink-0 items-center justify-center border outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            'relative flex shrink-0 items-center justify-center border transition-all duration-200',
             node.kind === 'queue' ? 'rounded-full' : 'rounded-[30%]',
+            active && '-translate-y-0.5',
             health === 'idle'
               ? 'border-map-idle bg-map-tile text-map-meta'
               : outlined
-                ? 'border-dashed border-[color-mix(in_srgb,var(--tone)_45%,transparent)] bg-map-tile text-[color-mix(in_srgb,var(--tone)_55%,var(--map-icon-mix))]'
-                : 'border-[color-mix(in_srgb,var(--tone)_45%,transparent)] bg-[color-mix(in_srgb,var(--tone)_10%,var(--map-tile))] text-[color-mix(in_srgb,var(--tone)_55%,var(--map-icon-mix))] shadow-[0_0_0_3px_color-mix(in_srgb,var(--tone)_5%,transparent),0_6px_18px_color-mix(in_srgb,var(--tone)_11%,transparent)]',
+                ? cn(
+                    'border-dashed bg-map-tile text-[color-mix(in_srgb,var(--tone)_55%,var(--map-icon-mix))]',
+                    active
+                      ? 'border-[var(--tone)] shadow-[0_0_0_4px_color-mix(in_srgb,var(--tone)_14%,transparent)]'
+                      : 'border-[color-mix(in_srgb,var(--tone)_45%,transparent)]',
+                  )
+                : cn(
+                    'bg-[color-mix(in_srgb,var(--tone)_10%,var(--map-tile))] text-[color-mix(in_srgb,var(--tone)_55%,var(--map-icon-mix))]',
+                    active
+                      ? 'border-[var(--tone)] shadow-[0_0_0_4px_color-mix(in_srgb,var(--tone)_14%,transparent),0_8px_24px_color-mix(in_srgb,var(--tone)_24%,transparent)]'
+                      : 'border-[color-mix(in_srgb,var(--tone)_45%,transparent)] shadow-[0_0_0_3px_color-mix(in_srgb,var(--tone)_5%,transparent),0_6px_18px_color-mix(in_srgb,var(--tone)_11%,transparent)]',
+                  ),
           )}
           style={
             {
@@ -286,11 +395,31 @@ function NodeText({
 }
 
 /** A client, application or queue: label and caption over its icon. */
-function ColumnNode({ placed }: { placed: PlacedNode<MapNodeDto> }) {
+function ColumnNode({
+  placed,
+  dimmed,
+  active,
+  onHoverChange,
+  onSelect,
+}: {
+  placed: PlacedNode<MapNodeDto>;
+  dimmed: boolean;
+  active: boolean;
+  onHoverChange: (hovering: boolean) => void;
+  onSelect: () => void;
+}) {
   const { node, x, y, size, textWidth } = placed;
   return (
-    <div
-      className="absolute flex flex-col items-start"
+    <button
+      type="button"
+      onClick={onSelect}
+      onMouseEnter={() => onHoverChange(true)}
+      onMouseLeave={() => onHoverChange(false)}
+      aria-label={`Inspect ${NODE_KIND_LABELS[node.kind]} ${node.label}`}
+      className={cn(
+        'absolute flex cursor-pointer flex-col items-start text-left outline-none transition-opacity duration-200 focus-visible:ring-2 focus-visible:ring-ring',
+        dimmed && 'opacity-15',
+      )}
       style={{ left: x - size / 2, top: y - size / 2 - MAP_SIZES.text }}
     >
       <div
@@ -299,17 +428,37 @@ function ColumnNode({ placed }: { placed: PlacedNode<MapNodeDto> }) {
       >
         <NodeText node={node} width={textWidth} />
       </div>
-      <NodeTile placed={placed} />
-    </div>
+      <NodeTile placed={placed} active={active} />
+    </button>
   );
 }
 
 /** A database or external service below its application: icon, then text. */
-function HangingNode({ placed }: { placed: PlacedNode<MapNodeDto> }) {
+function HangingNode({
+  placed,
+  dimmed,
+  active,
+  onHoverChange,
+  onSelect,
+}: {
+  placed: PlacedNode<MapNodeDto>;
+  dimmed: boolean;
+  active: boolean;
+  onHoverChange: (hovering: boolean) => void;
+  onSelect: () => void;
+}) {
   const { node, x, y, size, textWidth } = placed;
   return (
-    <div
-      className="absolute flex items-center"
+    <button
+      type="button"
+      onClick={onSelect}
+      onMouseEnter={() => onHoverChange(true)}
+      onMouseLeave={() => onHoverChange(false)}
+      aria-label={`Inspect ${NODE_KIND_LABELS[node.kind]} ${node.label}`}
+      className={cn(
+        'absolute flex cursor-pointer items-center text-left outline-none transition-opacity duration-200 focus-visible:ring-2 focus-visible:ring-ring',
+        dimmed && 'opacity-15',
+      )}
       style={{
         left: x - size / 2,
         top: y - size / 2,
@@ -317,8 +466,8 @@ function HangingNode({ placed }: { placed: PlacedNode<MapNodeDto> }) {
         gap: MAP_SIZES.textGap,
       }}
     >
-      <NodeTile placed={placed} />
+      <NodeTile placed={placed} active={active} />
       <NodeText node={node} width={textWidth} />
-    </div>
+    </button>
   );
 }

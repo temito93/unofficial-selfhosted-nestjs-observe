@@ -2,8 +2,9 @@ import { formatDuration } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Fragment } from 'react';
 
-/** p95 at or above this reads as slow and gets the red outline. */
+/** p95 or run duration at or above this reads as slow and gets highlighted red. */
 const SLOW_P95_MS = 1000;
+export const SLOW_DURATION_MS = SLOW_P95_MS;
 
 /**
  * "AVG 327 ms —•— P95 1.02 s" in one pill. The marker on the track shows where
@@ -150,9 +151,26 @@ export function DottedName({ value }: { value: string }) {
   );
 }
 
-/** "167 ms" with the unit dimmed. */
-export function Duration({ ms }: { ms: number | null | undefined }) {
+/** "167 ms" with the unit dimmed, or red pill when `highlightSlow` and slow. */
+export function Duration({
+  ms,
+  highlightSlow = false,
+}: {
+  ms: number | null | undefined;
+  highlightSlow?: boolean;
+}) {
   const [value, unit] = formatDuration(ms).split(' ');
+  const slow = highlightSlow && (ms ?? 0) >= SLOW_DURATION_MS;
+  if (slow) {
+    return (
+      <span className="inline-flex h-6 items-center rounded-md border border-primary/50 bg-primary/10 px-2 font-mono text-[13px] font-semibold text-primary tabular-nums">
+        {value}
+        {unit ? (
+          <span className="ml-0.5 font-normal text-primary/75">{unit}</span>
+        ) : null}
+      </span>
+    );
+  }
   return (
     <span className="font-mono text-[13px] font-semibold tabular-nums">
       {value}

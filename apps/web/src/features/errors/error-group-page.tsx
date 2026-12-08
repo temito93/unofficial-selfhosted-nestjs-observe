@@ -63,7 +63,7 @@ export function ErrorGroupPage() {
   return (
     <Page>
       <PageHeader>
-        <ProjectTitle subtitle="What is failing, how often and since when.">
+        <ProjectTitle subtitle="Analytics and insights on errors within your project.">
           Errors
         </ProjectTitle>
         <ScopeControls />
@@ -71,28 +71,58 @@ export function ErrorGroupPage() {
 
       <div className="grid min-w-0 gap-6 xl:grid-cols-2">
         <Panel>
-          <PanelHeader title="Details" />
-          <PanelBody>
-            <KeyValueList>
-              <KeyValue label="Error" tone="error">
+          <PanelHeader title="This error">
+            <SourceBadge source={group.source} />
+          </PanelHeader>
+          <PanelBody className="flex flex-col gap-5">
+            <div className="flex flex-col gap-1.5 rounded-xl border border-[#ea2845]/30 bg-[#ea2845]/[0.05] px-4 py-3.5">
+              <div className="font-mono text-base font-semibold text-[#f25a72]">
                 {group.errorClass ?? 'Error'}
-              </KeyValue>
-              <KeyValue label="Message">{group.message}</KeyValue>
+              </div>
+              <p className="font-mono text-[13px] leading-relaxed break-words text-foreground/90">
+                {group.message}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-xl border bg-background/40 px-3.5 py-3">
+                <div className="font-mono text-[10px] tracking-[0.08em] text-muted-foreground uppercase">
+                  Occurrences
+                </div>
+                <div className="mt-1 font-mono text-xl font-semibold tabular-nums">
+                  {formatCount(group.count)}
+                </div>
+              </div>
+              <div className="rounded-xl border bg-background/40 px-3.5 py-3">
+                <div className="font-mono text-[10px] tracking-[0.08em] text-muted-foreground uppercase">
+                  Latest release
+                </div>
+                <div className="mt-1 truncate font-mono text-sm font-medium">
+                  {group.serviceVersion ?? 'Not reported'}
+                </div>
+              </div>
+              <div className="rounded-xl border bg-background/40 px-3.5 py-3">
+                <div className="font-mono text-[10px] tracking-[0.08em] text-muted-foreground uppercase">
+                  First seen
+                </div>
+                <div className="mt-1 text-xs font-medium">
+                  <RelativeTime iso={group.firstSeenAt} variant="full" />
+                </div>
+              </div>
+              <div className="rounded-xl border bg-background/40 px-3.5 py-3">
+                <div className="font-mono text-[10px] tracking-[0.08em] text-muted-foreground uppercase">
+                  Last seen
+                </div>
+                <div className="mt-1 text-xs font-medium">
+                  <RelativeTime iso={group.lastSeenAt} variant="full" />
+                </div>
+              </div>
+            </div>
+
+            <KeyValueList>
               <KeyValue label="Culprit">{group.culprit ?? '-'}</KeyValue>
-              <KeyValue label="Source">
-                <SourceBadge source={group.source} />
-              </KeyValue>
               <KeyValue label="Application">
                 {applicationName ?? group.serviceId}
-              </KeyValue>
-              <KeyValue label="Latest release">
-                {group.serviceVersion ?? 'Not reported'}
-              </KeyValue>
-              <KeyValue label="First seen">
-                <RelativeTime iso={group.firstSeenAt} variant="full" />
-              </KeyValue>
-              <KeyValue label="Last seen">
-                <RelativeTime iso={group.lastSeenAt} variant="full" />
               </KeyValue>
             </KeyValueList>
           </PanelBody>
@@ -129,18 +159,16 @@ export function ErrorGroupPage() {
           }
         />
         <PanelBody className="flex flex-col gap-4">
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            Most recent occurrence
+          <p className="font-mono text-xs leading-relaxed text-muted-foreground">
+            Latest occurrence
             {group.serviceVersion ? (
               <>
                 {' · release '}
-                <span className="font-mono text-foreground">
-                  {group.serviceVersion}
-                </span>
+                <span className="text-foreground">{group.serviceVersion}</span>
               </>
             ) : null}
             {' · instance '}
-            <span className="font-mono text-foreground">{group.serviceId}</span>
+            <span className="text-foreground">{group.serviceId}</span>
             {' · '}
             <RelativeTime iso={group.lastSeenAt} />
             {samplePath ? (
@@ -148,9 +176,9 @@ export function ErrorGroupPage() {
                 {' · '}
                 <ScopedLink
                   to={samplePath}
-                  className="text-primary hover:underline"
+                  className="text-[#ffc2cd] hover:underline"
                 >
-                  View occurrence
+                  Open trace →
                 </ScopedLink>
               </>
             ) : null}
@@ -196,7 +224,10 @@ export function ErrorGroupPage() {
               </TableHeader>
               <TableBody>
                 {group.occurrences.map((occurrence) => (
-                  <LinkRow key={occurrence.executionId}>
+                  <LinkRow
+                    key={occurrence.executionId}
+                    className="transition-[box-shadow,background-color] duration-150 hover:shadow-[inset_2px_0_0_#ea2845]"
+                  >
                     <TableCell className="w-40">
                       <IdChip value={occurrence.traceId} />
                     </TableCell>
