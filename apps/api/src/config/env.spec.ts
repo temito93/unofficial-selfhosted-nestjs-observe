@@ -159,3 +159,68 @@ describe('weekly report deployment configuration', () => {
     ).toBe('not-a-port');
   });
 });
+
+describe('BOOTSTRAP_SUPERADMIN_* validation', () => {
+  it('allows both email and password to be unset or empty', () => {
+    expect(() => validateEnv({})).not.toThrow();
+    expect(() =>
+      validateEnv({
+        BOOTSTRAP_SUPERADMIN_EMAIL: '',
+        BOOTSTRAP_SUPERADMIN_PASSWORD: '',
+      }),
+    ).not.toThrow();
+  });
+
+  it('rejects setting only one of email or password', () => {
+    expect(() =>
+      validateEnv({ BOOTSTRAP_SUPERADMIN_EMAIL: 'admin@example.com' }),
+    ).toThrow(/must both be set together/);
+    expect(() =>
+      validateEnv({ BOOTSTRAP_SUPERADMIN_PASSWORD: 'StrongPassword123!' }),
+    ).toThrow(/must both be set together/);
+  });
+
+  it('rejects an invalid email format', () => {
+    expect(() =>
+      validateEnv({
+        BOOTSTRAP_SUPERADMIN_EMAIL: 'not-an-email',
+        BOOTSTRAP_SUPERADMIN_PASSWORD: 'StrongPassword123!',
+      }),
+    ).toThrow(/BOOTSTRAP_SUPERADMIN_EMAIL/);
+  });
+
+  it('rejects a password shorter than 12 characters', () => {
+    expect(() =>
+      validateEnv({
+        BOOTSTRAP_SUPERADMIN_EMAIL: 'admin@example.com',
+        BOOTSTRAP_SUPERADMIN_PASSWORD: 'short',
+      }),
+    ).toThrow(/BOOTSTRAP_SUPERADMIN_PASSWORD/);
+  });
+
+  it('rejects a display name longer than 100 characters', () => {
+    expect(() =>
+      validateEnv({
+        BOOTSTRAP_SUPERADMIN_EMAIL: 'admin@example.com',
+        BOOTSTRAP_SUPERADMIN_PASSWORD: 'StrongPassword123!',
+        BOOTSTRAP_SUPERADMIN_NAME: 'a'.repeat(101),
+      }),
+    ).toThrow(/BOOTSTRAP_SUPERADMIN_NAME/);
+  });
+
+  it('accepts valid bootstrap email and password with or without name', () => {
+    const withoutName = validateEnv({
+      BOOTSTRAP_SUPERADMIN_EMAIL: 'admin@example.com',
+      BOOTSTRAP_SUPERADMIN_PASSWORD: 'StrongPassword123!',
+    });
+    expect(withoutName.BOOTSTRAP_SUPERADMIN_EMAIL).toBe('admin@example.com');
+    expect(withoutName.BOOTSTRAP_SUPERADMIN_NAME).toBeUndefined();
+
+    const withName = validateEnv({
+      BOOTSTRAP_SUPERADMIN_EMAIL: 'admin@example.com',
+      BOOTSTRAP_SUPERADMIN_PASSWORD: 'StrongPassword123!',
+      BOOTSTRAP_SUPERADMIN_NAME: 'Platform Admin',
+    });
+    expect(withName.BOOTSTRAP_SUPERADMIN_NAME).toBe('Platform Admin');
+  });
+});

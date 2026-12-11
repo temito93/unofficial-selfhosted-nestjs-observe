@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { databaseOptions, type Env } from '../config/env.js';
+import { bootstrapSuperadmin } from './bootstrap-superadmin.js';
 import { createDatabase } from './create-database.js';
 import { KYSELY, type Db } from './database.types.js';
 import { migrateToLatest } from './migrator.js';
@@ -32,6 +33,17 @@ class DatabaseLifecycle implements OnModuleInit, OnApplicationShutdown {
         this.config.get('DATABASE_SCHEMA', { infer: true }),
       );
     }
+    await bootstrapSuperadmin(
+      this.db,
+      {
+        email: this.config.get('BOOTSTRAP_SUPERADMIN_EMAIL', { infer: true }),
+        password: this.config.get('BOOTSTRAP_SUPERADMIN_PASSWORD', {
+          infer: true,
+        }),
+        name: this.config.get('BOOTSTRAP_SUPERADMIN_NAME', { infer: true }),
+      },
+      this.logger,
+    );
   }
 
   async onApplicationShutdown(): Promise<void> {

@@ -167,7 +167,23 @@ By default it binds to `127.0.0.1:4500`. Stop with `docker compose --env-file de
 
 ## First Superadmin Bootstrap
 
-There is no public registration and no default password. Create the first **Superadmin** manually via SQL after migrations have run:
+There is no public registration and no default password. Create the first **Superadmin** using either environment variables on first startup/migration or manual SQL:
+
+### Option 1 (Recommended — Environment Variables)
+
+Set these variables on first API boot or `migrator` job run:
+
+```env
+BOOTSTRAP_SUPERADMIN_EMAIL=admin@example.com
+BOOTSTRAP_SUPERADMIN_PASSWORD=YourStrongTempPass123! # 12–1024 characters
+BOOTSTRAP_SUPERADMIN_NAME=Admin                       # optional, defaults to Admin
+```
+
+- Follows the one-time bootstrap pattern (`KC_BOOTSTRAP_ADMIN_*`): if **no console users exist yet**, the API or migrator hashes the password with `scrypt` (`N=32768, r=8, p=1`), creates the `superadmin` user with `must_change_password=true`, and logs a `user.bootstrap` audit event.
+- If any user already exists in `users`, these variables are safely ignored and never overwrite existing accounts.
+- Sign in on the dashboard and set a new password on the mandatory password-change screen. Remove or rotate `BOOTSTRAP_SUPERADMIN_PASSWORD` afterward if desired. Subsequent users are invited by the Superadmin in **Settings → Access & users**.
+
+### Option 2 (Manual SQL)
 
 1. Generate a compatible salted scrypt hash (`scrypt$32768$8$1$...`) for a password of **12–1024 characters**:
 
@@ -205,6 +221,14 @@ There is no public registration and no default password. Create the first **Supe
 | `DATABASE_SCHEMA`           | Default: `observe`                 | Dedicated schema for collector tables (`public` is never searched). |
 | `DATABASE_POOL_MAX`         | Default: `10`                      | Max connections in `pg` pool (`1`–`200`).                           |
 | `DATABASE_MIGRATE_ON_START` | `true` locally / `false` in Docker | Auto-run Kysely migrations on API boot (`true`/`false`).            |
+
+#### Initial Superadmin Bootstrap (Optional)
+
+| Variable                        | Required / Default | Description                                                                                      |
+| ------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------ |
+| `BOOTSTRAP_SUPERADMIN_EMAIL`    | Unset              | Initial Superadmin email (`3`–`254` chars). Must be paired with `BOOTSTRAP_SUPERADMIN_PASSWORD`. |
+| `BOOTSTRAP_SUPERADMIN_PASSWORD` | Unset              | Initial Superadmin password (`12`–`1024` chars). Ignored once any console user exists.           |
+| `BOOTSTRAP_SUPERADMIN_NAME`     | Default: `Admin`   | Display name for the bootstrapped Superadmin (`1`–`100` chars).                                  |
 
 #### Server, Networking & Frontend
 

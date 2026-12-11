@@ -146,7 +146,22 @@ export class Env {
   @IsOptional()
   @IsString()
   OBSERVE_ENDPOINT?: string;
+
+  /** Optional one-time initial superadmin account created on startup/migration when no users exist. */
+  @IsOptional()
+  @IsString()
+  BOOTSTRAP_SUPERADMIN_EMAIL?: string;
+
+  @IsOptional()
+  @IsString()
+  BOOTSTRAP_SUPERADMIN_PASSWORD?: string;
+
+  @IsOptional()
+  @IsString()
+  BOOTSTRAP_SUPERADMIN_NAME?: string;
 }
+
+const SIMPLE_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function validateEnv(config: Record<string, unknown>): Env {
   const env = plainToInstance(Env, config, {
@@ -167,6 +182,36 @@ export function validateEnv(config: Record<string, unknown>): Env {
   }
   if (env.COUNTRY && !/^[A-Z]{2}$/i.test(env.COUNTRY))
     throw new Error('Invalid COUNTRY: use a two-letter country code');
+  const bootstrapEmail = env.BOOTSTRAP_SUPERADMIN_EMAIL?.trim() ?? '';
+  const bootstrapPassword = env.BOOTSTRAP_SUPERADMIN_PASSWORD ?? '';
+  const bootstrapName = env.BOOTSTRAP_SUPERADMIN_NAME?.trim() ?? '';
+  if (bootstrapEmail.length > 0 !== bootstrapPassword.length > 0) {
+    throw new Error(
+      'BOOTSTRAP_SUPERADMIN_EMAIL and BOOTSTRAP_SUPERADMIN_PASSWORD must both be set together',
+    );
+  }
+  if (bootstrapEmail.length > 0) {
+    if (
+      bootstrapEmail.length < 3 ||
+      bootstrapEmail.length > 254 ||
+      !SIMPLE_EMAIL_RE.test(bootstrapEmail)
+    ) {
+      throw new Error(
+        'Invalid BOOTSTRAP_SUPERADMIN_EMAIL: must be a valid email (3-254 characters)',
+      );
+    }
+    const passwordLength = Array.from(bootstrapPassword).length;
+    if (passwordLength < 12 || passwordLength > 1024) {
+      throw new Error(
+        'Invalid BOOTSTRAP_SUPERADMIN_PASSWORD: must contain 12 to 1024 characters',
+      );
+    }
+    if (bootstrapName.length > 100) {
+      throw new Error(
+        'BOOTSTRAP_SUPERADMIN_NAME must be at most 100 characters',
+      );
+    }
+  }
   validateDatabaseSchema(env.DATABASE_SCHEMA);
   trustedProxies(env.TRUST_PROXY);
   corsOrigins(env.CORS_ORIGINS);

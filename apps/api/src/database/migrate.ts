@@ -7,6 +7,7 @@ import { Logger } from '@nestjs/common';
 import { existsSync } from 'node:fs';
 import 'reflect-metadata';
 import { databaseOptions, validateEnv } from '../config/env.js';
+import { bootstrapSuperadmin } from './bootstrap-superadmin.js';
 import { createDatabase } from './create-database.js';
 import { migrateToLatest } from './migrator.js';
 
@@ -17,13 +18,23 @@ for (const file of ['.env', '../../.env']) {
 }
 
 const env = validateEnv(process.env);
+const logger = new Logger('Migrator');
 const db = createDatabase({
   ...databaseOptions((key) => env[key]),
   poolMax: 1,
 });
 try {
-  await migrateToLatest(db, new Logger('Migrator'), env.DATABASE_SCHEMA);
-  new Logger('Migrator').log('Database is up to date');
+  await migrateToLatest(db, logger, env.DATABASE_SCHEMA);
+  await bootstrapSuperadmin(
+    db,
+    {
+      email: env.BOOTSTRAP_SUPERADMIN_EMAIL,
+      password: env.BOOTSTRAP_SUPERADMIN_PASSWORD,
+      name: env.BOOTSTRAP_SUPERADMIN_NAME,
+    },
+    logger,
+  );
+  logger.log('Database is up to date');
 } finally {
   await db.destroy();
 }
