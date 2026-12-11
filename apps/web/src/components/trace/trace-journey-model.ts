@@ -211,16 +211,32 @@ function normalizeJob(
   };
 }
 
+const DB_SYSTEM_LABELS: Readonly<Record<string, string>> = {
+  postgresql: 'PostgreSQL',
+  postgres: 'PostgreSQL',
+  pg: 'PostgreSQL',
+  mysql: 'MySQL',
+  mysql2: 'MySQL',
+  mariadb: 'MySQL',
+  mssql: 'SQL Server',
+  'microsoft.sql_server': 'SQL Server',
+  sqlserver: 'SQL Server',
+  mongodb: 'MongoDB',
+  redis: 'Redis',
+  sqlite: 'SQLite',
+};
+
 function extractDbSystem(
   tags: Record<string, string | number | boolean>,
 ): string {
-  const sys = tags['db.system'] ?? tags['db.type'] ?? tags.system;
+  const sys =
+    tags['db.system.name'] ??
+    tags['db.system'] ??
+    tags['db.type'] ??
+    tags.system;
   if (typeof sys === 'string' && sys.trim()) {
-    const lower = sys.trim().toLowerCase();
-    if (lower === 'postgresql' || lower === 'postgres' || lower === 'pg') {
-      return 'PostgreSQL';
-    }
-    return sys.trim();
+    const trimmed = sys.trim();
+    return DB_SYSTEM_LABELS[trimmed.toLowerCase()] ?? trimmed;
   }
   return 'PostgreSQL';
 }
@@ -229,9 +245,24 @@ function extractHttpTarget(
   tags: Record<string, string | number | boolean>,
   fallbackLabel: string,
 ): string {
-  const host = tags['http.host'] ?? tags.host ?? tags['net.peer.name'];
-  if (typeof host === 'string' && host.trim()) return host.trim();
-  const url = tags['http.url'] ?? tags.url ?? tags.target;
+  const host =
+    tags['http.host'] ??
+    tags['server.address'] ??
+    tags.host ??
+    tags['net.peer.name'];
+  if (typeof host === 'string' && host.trim()) {
+    const port = tags['server.port'] ?? tags['net.peer.port'];
+    if (
+      typeof port === 'number' &&
+      Number.isFinite(port) &&
+      port !== 80 &&
+      port !== 443
+    ) {
+      return `${host.trim()}:${Math.trunc(port)}`;
+    }
+    return host.trim();
+  }
+  const url = tags['http.url'] ?? tags['url.full'] ?? tags.url ?? tags.target;
   if (typeof url === 'string' && url.trim()) {
     try {
       return new URL(url.trim()).host || fallbackLabel;
@@ -248,7 +279,7 @@ function filterDisplayTags(
   const out: Record<string, unknown> = {};
   let count = 0;
   for (const [k, v] of Object.entries(tags)) {
-    if (k === 'db.statement') continue;
+    if (k === 'db.statement' || k === 'db.query.text') continue;
     out[k] = v;
     count += 1;
   }
@@ -276,7 +307,10 @@ function substepsForSpanList(
 
     const substepKind: JourneySubstepKind =
       kind === 'db' ? 'PG SQL' : kind === 'http' ? 'HTTP OUT' : 'SPAN';
-    const statusCode = span.tags['http.status_code'] ?? span.tags.status_code;
+    const statusCode =
+      span.tags['http.response.status_code'] ??
+      span.tags['http.status_code'] ??
+      span.tags.status_code;
     const badge = failed
       ? statusCode !== undefined
         ? `${String(statusCode)} ERR`
@@ -372,6 +406,69 @@ function substepFromLog(log: LogItemDto, traceStartMs: number): JourneySubstep {
   };
 }
 
+function intervalDistanceMs(
+  tsMs: number,
+  startMs: number,
+  durationMs: number,
+): number {
+  const endMs = startMs + durationMs;
+  if (tsMs < startMs) return startMs - tsMs;
+  if (tsMs > endMs) return tsMs - endMs;
+  return 0;
+}
+
+const LOG_MATCH_WINDOW_BEFORE_MS = 50;
+const LOG_MATCH_WINDOW_AFTER_MS = 500;
+const LOG_MATCH_MAX_DISTANCE_MS = 2000;
+
+function pickBestMatchingExecution(
+  log: LogItemDto,
+  matching: readonly NormalizedExecution[],
+): NormalizedExecution | null {
+  if (matching.length === 1) return matching[0];
+
+  if (log.spanId) {
+    const bySpan = matching.find((exec) =>
+      exec.spans.some((s) => s.span.spanId === log.spanId),
+    );
+    if (bySpan) return bySpan;
+  }
+
+  const logMs = Date.parse(log.timestamp);
+  if (!Number.isFinite(logMs)) return null;
+
+  const enclosed = matching.filter(
+    (exec) =>
+      logMs >= exec.calledAtMs - LOG_MATCH_WINDOW_BEFORE_MS &&
+      logMs <= exec.calledAtMs + exec.durationMs + LOG_MATCH_WINDOW_AFTER_MS,
+  );
+  const candidates = enclosed.length > 0 ? enclosed : matching;
+
+  let best: NormalizedExecution | null = null;
+  let bestDist = Infinity;
+  for (const exec of candidates) {
+    const dist = intervalDistanceMs(logMs, exec.calledAtMs, exec.durationMs);
+    const better =
+      dist < bestDist ||
+      (dist === bestDist &&
+        best !== null &&
+        exec.calledAtMs <= logMs &&
+        exec.calledAtMs > best.calledAtMs);
+    if (better) {
+      best = exec;
+      bestDist = dist;
+    }
+  }
+
+  if (
+    !best ||
+    (enclosed.length === 0 && bestDist > LOG_MATCH_MAX_DISTANCE_MS)
+  ) {
+    return null;
+  }
+  return best;
+}
+
 function assignLogsToExecutions(
   logs: readonly LogItemDto[],
   executions: readonly NormalizedExecution[],
@@ -390,20 +487,12 @@ function assignLogsToExecutions(
       orphanLogs.push(log);
       continue;
     }
-    if (matching.length === 1) {
-      byExec.get(matching[0].id)?.push(log);
-      continue;
+    const chosen = pickBestMatchingExecution(log, matching);
+    if (chosen) {
+      byExec.get(chosen.id)?.push(log);
+    } else {
+      orphanLogs.push(log);
     }
-    const logMs = Date.parse(log.timestamp);
-    const enclosed = Number.isFinite(logMs)
-      ? matching.find(
-          (exec) =>
-            logMs >= exec.calledAtMs - 5 &&
-            logMs <= exec.calledAtMs + exec.durationMs + 250,
-        )
-      : undefined;
-    const chosen = enclosed ?? matching[0];
-    byExec.get(chosen.id)?.push(log);
   }
   return { byExec, orphanLogs };
 }
@@ -421,6 +510,7 @@ function buildDownstreamNodes(
     kindLabel: string;
     label: string;
     callerNodeId: string;
+    callerCol: number;
     callerLabel: string;
     minStartMs: number;
     maxEndMs: number;
@@ -471,6 +561,7 @@ function buildDownstreamNodes(
           kindLabel: sk === 'db' ? 'DATABASE' : 'EXTERNAL HTTP',
           label: targetLabel,
           callerNodeId: callerNode.id,
+          callerCol: callerNode.col,
           callerLabel: `${callerNode.step} ${callerNode.label}`,
           minStartMs: startMs,
           maxEndMs: endMs,
@@ -483,12 +574,17 @@ function buildDownstreamNodes(
     });
   });
 
-  // Sort downstream buckets chronologically and assign to the rightmost column
+  // Sort downstream buckets chronologically and place each directly to the right of its caller
   const sorted = [...buckets.values()].sort(
     (a, b) => a.minStartMs - b.minStartMs,
   );
-  const maxExecCol = Math.max(...execNodes.map((n) => n.col), 1);
-  const targetCol = maxExecCol + 1;
+  const nextRowByCol = new Map<number, number>();
+  for (const node of execNodes) {
+    nextRowByCol.set(
+      node.col,
+      Math.max(nextRowByCol.get(node.col) ?? 1, node.row + 1),
+    );
+  }
 
   const downstreamNodes: JourneyNode[] = [];
   const downstreamEdges: JourneyEdge[] = [];
@@ -503,6 +599,9 @@ function buildDownstreamNodes(
     );
     const noun = bucket.kind === 'db' ? 'query' : 'call';
     const plural = bucket.kind === 'db' ? 'queries' : 'calls';
+    const targetCol = bucket.callerCol + 1;
+    const targetRow = nextRowByCol.get(targetCol) ?? 1;
+    nextRowByCol.set(targetCol, targetRow + 1);
 
     downstreamNodes.push({
       id: nodeId,
@@ -520,7 +619,7 @@ function buildDownstreamNodes(
       statusLabel: bucket.failed ? 'FAIL' : 'OK',
       fromLabel: bucket.callerLabel,
       col: targetCol,
-      row: i + 1,
+      row: targetRow,
       failed: bucket.failed,
       substeps: bucket.substeps,
     });
@@ -716,9 +815,22 @@ export function scopeTraceToFocus(
   const matchedBrowser = parentSpanId
     ? trace.browserRequests?.find((br) => br.spanId === parentSpanId)
     : undefined;
-  const scopedBrowser = matchedBrowser
-    ? [matchedBrowser]
-    : trace.browserRequests?.slice(0, 1);
+  let closestBrowser = matchedBrowser;
+  if (!closestBrowser && trace.browserRequests?.length) {
+    let bestDelta = Infinity;
+    for (const br of trace.browserRequests) {
+      const startedMs = Date.parse(br.startedAt);
+      const delta = Number.isFinite(startedMs)
+        ? Math.abs(rootExec.calledAtMs - startedMs)
+        : Infinity;
+      if (delta < bestDelta) {
+        bestDelta = delta;
+        closestBrowser = br;
+      }
+    }
+    closestBrowser ??= trace.browserRequests[0];
+  }
+  const scopedBrowser = closestBrowser ? [closestBrowser] : undefined;
 
   const scopedLogIds = new Set<string>();
   for (const id of scopedIds) {
@@ -1040,27 +1152,62 @@ export function buildTraceJourney(
     }
   }
 
-  const nodes = [
-    ...browserNodes,
-    ...execNodes,
-    ...downstreamNodes,
-    ...logOnlyNodes,
-  ];
+  const unsortedRest = [...execNodes, ...downstreamNodes, ...logOnlyNodes].map(
+    (node, order) => ({ node, order }),
+  );
+  unsortedRest.sort((a, b) => {
+    if (a.node.startOffsetMs !== b.node.startOffsetMs) {
+      return a.node.startOffsetMs - b.node.startOffsetMs;
+    }
+    if (a.node.col !== b.node.col) return a.node.col - b.node.col;
+    return a.order - b.order;
+  });
+
+  const nodes = [...browserNodes, ...unsortedRest.map((item) => item.node)];
   const edges = [...execEdges, ...downstreamEdges];
 
-  // Center single-node columns vertically across max rows
+  const byId = new Map<string, JourneyNode>();
+  nodes.forEach((node, idx) => {
+    node.step = String(idx + 1).padStart(2, '0');
+    byId.set(node.id, node);
+  });
+
+  for (const node of nodes) {
+    const callerEdge = edges.find((e) => !e.isReturn && e.toId === node.id);
+    const caller = callerEdge ? byId.get(callerEdge.fromId) : undefined;
+    if (!caller) continue;
+    node.fromLabel =
+      caller.kind === 'browser' && browserOrigin
+        ? `${caller.step} ${caller.label} (${browserOrigin.route})`
+        : `${caller.step} ${caller.label}`;
+  }
+
+  // Assign column rows top-to-bottom in chronological order, then center single-node columns
+  const byCol = new Map<number, JourneyNode[]>();
+  for (const node of nodes) {
+    const list = byCol.get(node.col) ?? [];
+    list.push(node);
+    byCol.set(node.col, list);
+  }
+  for (const colNodes of byCol.values()) {
+    colNodes.forEach((node, i) => {
+      node.row = i + 1;
+    });
+  }
+
   const maxRow = Math.max(...nodes.map((n) => n.row), 1);
   if (maxRow > 1) {
-    const byCol = new Map<number, JourneyNode[]>();
-    for (const node of nodes) {
-      const list = byCol.get(node.col) ?? [];
-      list.push(node);
-      byCol.set(node.col, list);
-    }
     const centerRow = Math.ceil(maxRow / 2);
-    for (const [, colNodes] of byCol) {
-      if (colNodes.length === 1) {
-        colNodes[0].row = centerRow;
+    for (const [col, colNodes] of byCol) {
+      if (colNodes.length !== 1) continue;
+      const single = colNodes[0];
+      const callerEdge = edges.find((e) => !e.isReturn && e.toId === single.id);
+      const caller = callerEdge ? byId.get(callerEdge.fromId) : undefined;
+      const callerColCount = caller ? (byCol.get(caller.col)?.length ?? 0) : 0;
+      if (caller && caller.col === col - 1 && callerColCount > 1) {
+        single.row = caller.row;
+      } else {
+        single.row = centerRow;
       }
     }
   }

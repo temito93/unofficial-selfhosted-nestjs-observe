@@ -8,16 +8,18 @@ const HTTP_KEY = /(^|[._])(http|url|host|fetch)([._]|$)/i;
 /** Tag keys whose value best summarizes a span, in priority order. */
 const SUMMARY_KEYS = [
   'db.statement',
+  'db.query.text',
   'statement',
   'query',
   'sql',
   'http.url',
+  'url.full',
   'url',
   'http.target',
   'target',
 ];
 
-const SQL_KEYS = ['db.statement', 'statement', 'sql', 'query'];
+const SQL_KEYS = ['db.statement', 'db.query.text', 'statement', 'sql', 'query'];
 
 export function spanKind(span: TraceSpanDto): SpanKind {
   const keys = Object.keys(span.tags);

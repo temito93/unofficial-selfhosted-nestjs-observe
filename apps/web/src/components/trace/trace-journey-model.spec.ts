@@ -156,8 +156,8 @@ describe('buildTraceJourney', () => {
 
     expect(journey.nodes.map((n) => `${n.step}:${n.label}`)).toEqual([
       '01:payment-api',
-      '02:wallet-api',
-      '03:PostgreSQL',
+      '02:PostgreSQL',
+      '03:wallet-api',
       '04:distributor.dev.keepz.me',
     ]);
 
@@ -165,7 +165,7 @@ describe('buildTraceJourney', () => {
     const keepz = journey.nodes[3];
     expect(keepz.tone).toBe('error');
     expect(keepz.failed).toBe(true);
-    expect(keepz.col).toBe(3);
+    expect(keepz.col).toBe(2);
 
     // Diagnosis points straight to Keepz failure
     expect(journey.diagnosis.tone).toBe('error');
@@ -207,8 +207,8 @@ describe('buildTraceJourney', () => {
     const focusedByExec = buildTraceJourney(trace, {
       focusExecutionId: 'req-wallet',
     });
-    expect(focusedByExec.initialNodeIdx).toBe(1);
-    expect(focusedByExec.nodes[1].executionId).toBe('req-wallet');
+    expect(focusedByExec.initialNodeIdx).toBe(2);
+    expect(focusedByExec.nodes[2].executionId).toBe('req-wallet');
   });
 
   it('prepends browser origin node when browserRequests exist and shifts downstream steps cleanly', () => {
@@ -235,9 +235,9 @@ describe('buildTraceJourney', () => {
     expect(journey.nodes.map((n) => `${n.step}:${n.label}:${n.col}`)).toEqual([
       '01:merchant-portal:1',
       '02:payment-api:2',
-      '03:wallet-api:3',
-      '04:PostgreSQL:4',
-      '05:distributor.dev.keepz.me:4',
+      '03:PostgreSQL:3',
+      '04:wallet-api:3',
+      '05:distributor.dev.keepz.me:3',
     ]);
     expect(journey.nodes[0].kind).toBe('browser');
     expect(journey.nodes[1].fromLabel).toBe('01 merchant-portal (/payments)');
@@ -388,6 +388,71 @@ describe('buildTraceJourney', () => {
       'req-payment-poll-2',
       'req-wallet-poll-2',
     ]);
+    expect(byLog.trace.logs.map((l) => l.id)).toEqual(['log-wallet-poll-2']);
+
+    // Focusing poll #1 excludes sibling poll #2 logs AND far-away logs instead of falling back to matching[0]
+    const traceWithExtraLogs: TraceDetailDto = {
+      ...trace,
+      logs: [
+        ...trace.logs,
+        {
+          ...base.logs[0],
+          id: 'log-payment-poll-2',
+          text: 'payment_poll_2_ok',
+          timestamp: '2026-12-11T10:00:15.020Z',
+        },
+        {
+          ...base.logs[0],
+          id: 'log-orphan-late',
+          text: 'unrelated_late_log',
+          timestamp: '2026-12-11T10:01:00.000Z',
+        },
+        {
+          ...base.logs[0],
+          id: 'log-by-span-id',
+          applicationId: 'app-wallet',
+          serviceId: 'wallet-api@host',
+          text: 'matched_by_span_id_despite_clock_skew',
+          spanId: 'sp-wallet-poll-2',
+          timestamp: '2026-12-11T10:00:00.020Z',
+        },
+      ],
+      requests: trace.requests.map((r) =>
+        r.id === 'req-wallet-poll-2'
+          ? {
+              ...r,
+              trace: [
+                {
+                  spanId: 'sp-wallet-poll-2',
+                  name: 'WalletsService.check',
+                  className: 'WalletsService',
+                  methodName: 'check',
+                  origin: 'auto',
+                  startOffsetMs: 1,
+                  durationMs: 10,
+                  error: null,
+                  tags: {},
+                  children: [],
+                },
+              ],
+            }
+          : r,
+      ),
+    };
+
+    const poll1Scoped = scopeTraceToFocus(traceWithExtraLogs, {
+      focusExecutionId: 'req-payment',
+    });
+    expect(poll1Scoped.trace.logs.map((l) => l.id)).toEqual(['log-warn-1']);
+
+    const poll2Scoped = scopeTraceToFocus(traceWithExtraLogs, {
+      focusExecutionId: 'req-payment-poll-2',
+    });
+    expect(poll2Scoped.trace.logs.map((l) => l.id)).toEqual([
+      'log-wallet-poll-2',
+      'log-payment-poll-2',
+      'log-by-span-id',
+    ]);
   });
 
   it('marks slow successful jobs as warning and handles zero-duration / log-only traces cleanly', () => {
@@ -463,5 +528,222 @@ describe('buildTraceJourney', () => {
     expect(logJourney.nodes).toHaveLength(1);
     expect(logJourney.nodes[0].substeps).toHaveLength(1);
     expect(logJourney.diagnosis.badge).toBe('HEALTHY');
+  });
+
+  it('places backoffice-api outbound HTTP beside wallet-api and aligns wallet-api PostgreSQL next to wallet-api', () => {
+    const trace: TraceDetailDto = {
+      traceId: TRACE_ID,
+      browserRequests: [
+        {
+          browserApplicationId: 'br-1',
+          browserApplicationName: 'backoffice-front',
+          route: '/overview',
+          name: 'GET /api/otc',
+          spanId: 'br-span-1',
+          startedAt: '2026-12-11T10:00:00.000Z',
+          durationMs: 320,
+          statusCode: 304,
+        },
+      ],
+      requests: [
+        {
+          id: 'req-backoffice',
+          applicationId: 'app-backoffice',
+          serviceId: 'backoffice-api',
+          serviceVersion: '1.0.2',
+          operationId: 'OtcController.list',
+          method: 'GET',
+          url: '/api/otc',
+          protocol: 'http',
+          statusCode: 304,
+          durationMs: 313,
+          hasError: false,
+          calledAt: '2026-12-11T10:00:00.010Z',
+          userId: null,
+          tags: { 'trace.parent_span_id': 'br-span-1' },
+          request: null,
+          traceId: TRACE_ID,
+          error: null,
+          trace: [
+            {
+              spanId: 'sp-auth',
+              name: 'http.POST auth.testenv.citypay.io',
+              className: 'http',
+              methodName: 'POST auth.testenv.citypay.io',
+              origin: 'auto',
+              startOffsetMs: 5,
+              durationMs: 293,
+              error: null,
+              tags: { 'http.host': 'auth.testenv.citypay.io' },
+              children: [],
+            },
+            {
+              spanId: 'sp-local',
+              name: 'http.GET localhost:3000',
+              className: 'http',
+              methodName: 'GET localhost:3000',
+              origin: 'auto',
+              startOffsetMs: 8,
+              durationMs: 12,
+              error: null,
+              tags: { 'http.host': 'localhost:3000' },
+              children: [],
+            },
+          ],
+        },
+        {
+          id: 'req-wallet',
+          applicationId: 'app-wallet',
+          serviceId: 'wallet-api',
+          serviceVersion: '1.0.2',
+          operationId: 'InternalController.get',
+          method: 'GET',
+          url: '/api/v1/internal',
+          protocol: 'http',
+          statusCode: 200,
+          durationMs: 10.5,
+          hasError: false,
+          calledAt: '2026-12-11T10:00:00.020Z',
+          userId: null,
+          tags: {},
+          request: null,
+          traceId: TRACE_ID,
+          error: null,
+          trace: [
+            {
+              spanId: 'sp-pg',
+              name: 'pg.SELECT',
+              className: 'pg',
+              methodName: 'SELECT',
+              origin: 'auto',
+              startOffsetMs: 1,
+              durationMs: 7.5,
+              error: null,
+              tags: {
+                'db.system': 'postgresql',
+                'db.statement': 'SELECT 1',
+              },
+              children: [],
+            },
+          ],
+        },
+      ],
+      jobs: [],
+      logs: [],
+    };
+    const journey = buildTraceJourney(trace);
+    const byLabel = new Map(journey.nodes.map((n) => [n.label, n]));
+    const wallet = byLabel.get('wallet-api')!;
+    const auth = byLabel.get('auth.testenv.citypay.io')!;
+    const local = byLabel.get('localhost:3000')!;
+    const pg = byLabel.get('PostgreSQL')!;
+
+    expect(journey.nodes.map((n) => `${n.step}:${n.label}:${n.col}`)).toEqual([
+      '01:backoffice-front:1',
+      '02:backoffice-api:2',
+      '03:auth.testenv.citypay.io:3',
+      '04:localhost:3000:3',
+      '05:wallet-api:3',
+      '06:PostgreSQL:4',
+    ]);
+    expect(pg.row).toBe(wallet.row);
+    expect(auth.row).toBeLessThan(local.row);
+    expect(local.row).toBeLessThan(wallet.row);
+    expect(auth.fromLabel).toBe('02 backoffice-api');
+    expect(local.fromLabel).toBe('02 backoffice-api');
+    expect(pg.fromLabel).toBe('05 wallet-api');
+  });
+
+  it('extracts OTLP 2.x semantic attributes and matches closest browserRequest when parent_span_id is absent', () => {
+    const base = makeMultiServiceErrorTrace();
+    const otelTrace: TraceDetailDto = {
+      traceId: TRACE_ID,
+      browserRequests: [
+        {
+          browserApplicationId: 'br-1',
+          browserApplicationName: 'portal-front',
+          route: '/first',
+          name: 'GET /api/orders',
+          spanId: 'br-1',
+          startedAt: '2026-12-11T10:00:00.000Z',
+          durationMs: 50,
+          statusCode: 200,
+        },
+        {
+          browserApplicationId: 'br-1',
+          browserApplicationName: 'portal-front',
+          route: '/second',
+          name: 'GET /api/orders',
+          spanId: 'br-2',
+          startedAt: '2026-12-11T10:00:20.000Z',
+          durationMs: 40,
+          statusCode: 200,
+        },
+      ],
+      requests: [
+        {
+          ...base.requests[0],
+          id: 'req-1',
+          tags: {},
+          trace: [
+            {
+              spanId: 'sp-mysql',
+              name: 'SELECT orders',
+              className: 'mysql2',
+              methodName: 'SELECT',
+              origin: 'auto',
+              startOffsetMs: 2,
+              durationMs: 8,
+              error: null,
+              tags: {
+                'db.system.name': 'mysql',
+                'db.query.text': 'SELECT * FROM orders',
+              },
+              children: [],
+            },
+            {
+              spanId: 'sp-otel-http',
+              name: 'POST external',
+              className: 'http',
+              methodName: 'POST api.example.com:8443',
+              origin: 'auto',
+              startOffsetMs: 12,
+              durationMs: 20,
+              error: null,
+              tags: {
+                'server.address': 'api.example.com',
+                'server.port': 8443,
+                'http.response.status_code': 201,
+              },
+              children: [],
+            },
+          ],
+        },
+        {
+          ...base.requests[0],
+          id: 'req-2',
+          calledAt: '2026-12-11T10:00:20.005Z',
+          tags: {},
+          trace: [],
+        },
+      ],
+      jobs: [],
+      logs: [],
+    };
+
+    const scopedSecond = scopeTraceToFocus(otelTrace, {
+      focusExecutionId: 'req-2',
+    });
+    expect(scopedSecond.trace.browserRequests?.map((b) => b.route)).toEqual([
+      '/second',
+    ]);
+
+    const journey = buildTraceJourney(otelTrace);
+    const mysqlNode = journey.nodes.find((n) => n.kind === 'db');
+    const httpNode = journey.nodes.find((n) => n.kind === 'external');
+    expect(mysqlNode?.label).toBe('MySQL');
+    expect(mysqlNode?.substeps[0]?.sql).toBe('SELECT * FROM orders');
+    expect(httpNode?.label).toBe('api.example.com:8443');
+    expect(httpNode?.substeps[0]?.badge).toBe('201');
   });
 });

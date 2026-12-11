@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Selectable, SelectQueryBuilder } from 'kysely';
+import { normalizeTraceUuid } from '../../browser/browser-trace-lookup.js';
 import {
   KYSELY,
   type Database,
@@ -46,7 +47,11 @@ export class PostgresLogsRepository extends LogsRepository {
       .where('timestamp', '>=', filter.window.from)
       .where('timestamp', '<', filter.window.to);
     if (filter.level) query = query.where('level', '=', filter.level);
-    if (filter.traceId) query = query.where('trace_id', '=', filter.traceId);
+    if (filter.traceId) {
+      const normalizedTraceId =
+        normalizeTraceUuid(filter.traceId) ?? filter.traceId;
+      query = query.where('trace_id', '=', normalizedTraceId);
+    }
     if (filter.context) query = query.where('context', '=', filter.context);
     if (filter.q) query = query.where('text', 'ilike', likeContains(filter.q));
     const { cursor } = page;
@@ -72,9 +77,10 @@ export class PostgresLogsRepository extends LogsRepository {
     scope: TelemetryScope,
     traceId: string,
   ): Promise<LogItemDto[]> {
+    const normalizedTraceId = normalizeTraceUuid(traceId) ?? traceId;
     const rows = await scoped(this.db.selectFrom('logs'), scope)
       .select(COLUMNS)
-      .where('trace_id', '=', traceId)
+      .where('trace_id', '=', normalizedTraceId)
       .orderBy('timestamp')
       .orderBy('id')
       .limit(TRACE_LIMIT)

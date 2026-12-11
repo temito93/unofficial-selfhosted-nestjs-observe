@@ -13,6 +13,7 @@ import { CountBadge, Panel, PanelBody, PanelHeader } from '@/components/panel';
 import { ScopedLink } from '@/components/scoped-link';
 import { EmptyState } from '@/components/states';
 import { TraceJourney } from '@/components/trace/trace-journey';
+import { scopeTraceToFocus } from '@/components/trace/trace-journey-model';
 import { TraceWaterfall } from '@/components/trace/trace-waterfall';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useApplicationNames } from '@/features/applications/use-application-names';
@@ -22,6 +23,7 @@ import { VersionLink } from '@/features/releases/version-link';
 import { paths } from '@/lib/paths';
 import { useProjectRef } from '@/lib/scope-hooks';
 import { useSuspenseQuery } from '@tanstack/react-query';
+import { useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { traceQueryOptions } from './queries';
 
@@ -34,7 +36,25 @@ export function TracePage() {
   const focusExecutionId = searchParams.get('executionId') ?? undefined;
   const { data: trace } = useSuspenseQuery(traceQueryOptions(project, traceId));
   const names = useApplicationNames();
-  const executions = trace.requests.length + trace.jobs.length;
+
+  const scopeKey = `${trace.traceId}:${focusExecutionId ?? ''}:${focusLogId ?? ''}`;
+  const [prevScopeKey, setPrevScopeKey] = useState(scopeKey);
+  const [scopeMode, setScopeMode] = useState<'focused' | 'full'>('focused');
+  if (scopeKey !== prevScopeKey) {
+    setPrevScopeKey(scopeKey);
+    setScopeMode('focused');
+  }
+
+  const scoped = useMemo(
+    () => scopeTraceToFocus(trace, { focusExecutionId, focusLogId }),
+    [trace, focusExecutionId, focusLogId],
+  );
+  const activeTrace =
+    scoped.hasSiblings && scopeMode === 'focused' ? scoped.trace : trace;
+
+  const totalExecutions = trace.requests.length + trace.jobs.length;
+  const activeExecutions =
+    activeTrace.requests.length + activeTrace.jobs.length;
 
   return (
     <Page>
@@ -42,9 +62,10 @@ export function TracePage() {
         <ProjectTitle
           subtitle={
             <>
-              {executions} {executions === 1 ? 'execution' : 'executions'} ·{' '}
-              {trace.logs.length}{' '}
-              {trace.logs.length === 1 ? 'log line' : 'log lines'}
+              {activeExecutions}{' '}
+              {activeExecutions === 1 ? 'execution' : 'executions'} ·{' '}
+              {activeTrace.logs.length}{' '}
+              {activeTrace.logs.length === 1 ? 'log line' : 'log lines'}
             </>
           }
         >
@@ -53,7 +74,7 @@ export function TracePage() {
         </ProjectTitle>
       </PageHeader>
 
-      {executions === 0 && trace.logs.length === 0 ? (
+      {totalExecutions === 0 && trace.logs.length === 0 ? (
         <EmptyState title="Nothing recorded for this trace">
           The trace may be older than the retention window, or its data has not
           arrived yet.
@@ -63,7 +84,7 @@ export function TracePage() {
           <TabsList>
             <TabsTrigger value="journey">Journey</TabsTrigger>
             <TabsTrigger value="waterfalls">
-              Waterfalls ({executions})
+              Waterfalls ({activeExecutions})
             </TabsTrigger>
           </TabsList>
 
@@ -72,11 +93,11 @@ export function TracePage() {
               <PanelHeader
                 title="Request & Response Journey"
                 aside={
-                  trace.browserRequests?.length ? (
+                  activeTrace.browserRequests?.length ? (
                     <div className="flex flex-wrap items-center gap-1.5">
                       {[
                         ...new Map(
-                          trace.browserRequests.map((o) => [
+                          activeTrace.browserRequests.map((o) => [
                             `${o.browserApplicationId}:${o.route}`,
                             o,
                           ]),
@@ -104,13 +125,15 @@ export function TracePage() {
                   applicationNames={names}
                   focusLogId={focusLogId}
                   focusExecutionId={focusExecutionId}
+                  scopeMode={scopeMode}
+                  onScopeModeChange={setScopeMode}
                 />
               </PanelBody>
             </Panel>
           </TabsContent>
 
           <TabsContent value="waterfalls" className="mt-0 flex flex-col gap-6">
-            {trace.requests.map((request) => (
+            {activeTrace.requests.map((request) => (
               <Panel key={request.id}>
                 <PanelHeader
                   title={
@@ -158,7 +181,7 @@ export function TracePage() {
               </Panel>
             ))}
 
-            {trace.jobs.map((job) => (
+            {activeTrace.jobs.map((job) => (
               <Panel key={job.id}>
                 <PanelHeader
                   title={
@@ -211,16 +234,16 @@ export function TracePage() {
       <PageSection
         title={
           <span className="inline-flex items-center gap-2">
-            Correlated logs <CountBadge>{trace.logs.length}</CountBadge>
+            Correlated logs <CountBadge>{activeTrace.logs.length}</CountBadge>
           </span>
         }
       >
-        {trace.logs.length === 0 ? (
+        {activeTrace.logs.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             No logs carry this trace ID.
           </p>
         ) : (
-          <LogStream logs={trace.logs} showTraceLinks={false} />
+          <LogStream logs={activeTrace.logs} showTraceLinks={false} />
         )}
       </PageSection>
     </Page>

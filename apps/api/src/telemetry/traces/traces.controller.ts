@@ -13,6 +13,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { RequirePermission } from '../../auth/http/permission.decorator.js';
+import { normalizeTraceUuid } from '../../browser/browser-trace-lookup.js';
 import { BrowserRepository } from '../../browser/browser.repository.js';
 import { ScopeQueryDto } from '../common/query.dto.js';
 import { ScopeResolver } from '../common/scope.js';
@@ -51,12 +52,13 @@ export class TracesController {
     if (traceId.length === 0 || traceId.length > 255) {
       throw new BadRequestException('Invalid trace id');
     }
+    const resolvedTraceId = normalizeTraceUuid(traceId) ?? traceId;
     const scope = await this.scopes.resolve(query);
     const [requests, jobs, logs, browserRequests] = await Promise.all([
-      this.requests.findByTraceId(scope, traceId),
-      this.jobs.findByTraceId(scope, traceId),
-      this.logs.findByTraceId(scope, traceId),
-      this.browser.findByTraceId(scope.projectId, traceId),
+      this.requests.findByTraceId(scope, resolvedTraceId),
+      this.jobs.findByTraceId(scope, resolvedTraceId),
+      this.logs.findByTraceId(scope, resolvedTraceId),
+      this.browser.findByTraceId(scope.projectId, resolvedTraceId),
     ]);
     if (
       requests.length === 0 &&
@@ -66,6 +68,6 @@ export class TracesController {
     ) {
       throw new NotFoundException(`Trace ${traceId} not found`);
     }
-    return { traceId, requests, jobs, logs, browserRequests };
+    return { traceId: resolvedTraceId, requests, jobs, logs, browserRequests };
   }
 }

@@ -1,13 +1,14 @@
 <h1 align="center">unofficial-selfhosted-nestjs-observe</h1>
 
 <p align="center">
-  Self-hosted collector and dashboard for <a href="https://github.com/nestjs/observe"><code>@nestjs/observe</code></a> and <code>@nestjs/observe-browser</code>.<br />
-  Keep your NestJS requests, jobs, errors, logs, traces, runtime metrics and browser RUM on your own infrastructure.
+  Self-hosted collector and dashboard for <a href="https://github.com/nestjs/observe"><code>@nestjs/observe</code></a>, <code>@nestjs/observe-browser</code>, and <strong>OpenTelemetry</strong> (<code>OTLP/HTTP</code> — Java, Rust, Laravel/PHP, Go, Python).<br />
+  Keep your requests, jobs, errors, logs, traces, runtime metrics and browser RUM on your own infrastructure.
 </p>
 
 <p align="center">
   <a href="https://github.com/temito93/unofficial-selfhosted-nestjs-observe/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT" /></a>
   <a href="https://github.com/nestjs/observe"><img src="https://img.shields.io/badge/%40nestjs%2Fobserve-0.3.20-red.svg" alt="@nestjs/observe 0.3.20" /></a>
+  <a href="#opentelemetry-otlphttp--java-rust-laravel-go-python"><img src="https://img.shields.io/badge/OTLP%2FHTTP-traces%20%26%20logs-blueviolet.svg" alt="OTLP/HTTP traces & logs" /></a>
   <a href="https://hub.docker.com/r/temitooj/nestjs-observe"><img src="https://img.shields.io/badge/docker-temitooj%2Fnestjs--observe-2496ED.svg" alt="Docker Hub" /></a>
   <a href="https://github.com/temito93/unofficial-selfhosted-nestjs-observe/blob/main/docs/browser.md"><img src="https://img.shields.io/badge/%40nestjs%2Fobserve--browser-0.1.2-blue.svg" alt="@nestjs/observe-browser 0.1.2" /></a>
 </p>
@@ -26,6 +27,8 @@
 ## Features
 
 - **Backend telemetry (`@nestjs/observe` <= `0.3.20`)**: HTTP requests, GraphQL/RPC/WS, queue jobs & crons, automatic & manual spans (`pg` SQL formatting, outbound HTTP), interactive **Waterfall & Flame** with live **Replay & hover-scrubbing**, grouped errors with source-map code frames (`sourceContext.sourceMaps`), trace-linked **Logs** with level histogram & severity-highlighted TypeScript frames, and per-instance runtime metrics (CPU, memory, GC, event loop).
+- **OpenTelemetry (`OTLP/HTTP JSON`)**: Native `POST /v1/traces` and `POST /v1/logs` endpoints for **Java, Rust, Laravel/PHP, Go, Python** and any OTel SDK — with automatic W3C `traceparent` / UUID trace normalization, Service Map DB & outbound HTTP mapping, and Java/PHP/Rust stack-frame fingerprinting.
+- **Interactive Request & Response Journey**: Pan/zoom trace flow graph, request-scoped vs full-trace toggle, step-by-step execution sequence timeline, and service/frontend origin badges across Requests, Jobs, Logs, Errors, and Browser views.
 - **Interactive Service Map**: Left-to-right topology across inbound traffic, applications, queues, databases and external APIs, with hover isolation, node detail drawers and zoom controls.
 - **Browser RUM (`@nestjs/observe-browser` `0.1.2`)**: Web Vitals (LCP, INP, CLS, FCP, TTFB), page views, browser error groups, frontend fetch/XHR calls joined to backend traces via `traceparent`, per-app public keys (`pk_…`), and origin allowlists.
 - **Multi-project RBAC & reporting**: `Superadmin`, `Admin` and `Viewer` console users backed by PostgreSQL (`observe` schema), temporary password emails, global Local / UTC timezone switcher, live mode, and automated weekly email reports via Graphile Worker (no Redis needed).
@@ -79,7 +82,7 @@ Pull the multi-arch image (`linux/amd64`, `linux/arm64`) directly from Docker Hu
 docker pull temitooj/nestjs-observe:latest
 ```
 
-The container bundles **both the NestJS API and the compiled dashboard** (`DASHBOARD_DIR=/app/public`) on port `3000`, so `/` serves the UI and `/applications/telemetry` + `/browser/v1/:publicKey` accept telemetry on the same port.
+The container bundles **both the collector API and the compiled dashboard** (`DASHBOARD_DIR=/app/public`) on port `3000`, so `/` serves the UI and `/applications/telemetry`, `/v1/traces`, `/v1/logs`, and `/browser/v1/:publicKey` accept telemetry on the same port.
 
 > [!IMPORTANT]
 > The prebuilt `runner` image sets `DATABASE_MIGRATE_ON_START=false` by default (for multi-pod safety in production). For single-instance Dev/Staging with Docker, set **`DATABASE_MIGRATE_ON_START=true`** so tables are created automatically on startup.

@@ -271,27 +271,44 @@ export function TraceJourney({
   applicationNames,
   focusLogId,
   focusExecutionId,
+  scopeMode: controlledScopeMode,
+  onScopeModeChange,
 }: {
   trace: TraceDetailDto;
   applicationNames?: ReadonlyMap<string, string>;
   focusLogId?: string;
   focusExecutionId?: string;
+  scopeMode?: 'focused' | 'full';
+  onScopeModeChange?: (mode: 'focused' | 'full') => void;
 }) {
   const project = useProjectRef();
   const scopeKey = `${trace.traceId}:${focusExecutionId ?? ''}:${focusLogId ?? ''}`;
   const [prevScopeKey, setPrevScopeKey] = useState(scopeKey);
-  const [scopeMode, setScopeMode] = useState<'focused' | 'full'>('focused');
+  const [internalScopeMode, setInternalScopeMode] = useState<
+    'focused' | 'full'
+  >('focused');
   if (scopeKey !== prevScopeKey) {
     setPrevScopeKey(scopeKey);
-    setScopeMode('focused');
+    if (controlledScopeMode === undefined) {
+      setInternalScopeMode('focused');
+    }
   }
+  const effectiveScopeMode = controlledScopeMode ?? internalScopeMode;
+  const handleScopeModeChange = (next: 'focused' | 'full') => {
+    onScopeModeChange?.(next);
+    if (controlledScopeMode === undefined) {
+      setInternalScopeMode(next);
+    }
+  };
 
   const scoped = useMemo(
     () => scopeTraceToFocus(trace, { focusExecutionId, focusLogId }),
     [trace, focusExecutionId, focusLogId],
   );
   const activeTrace =
-    scoped.hasSiblings && scopeMode === 'focused' ? scoped.trace : trace;
+    scoped.hasSiblings && effectiveScopeMode === 'focused'
+      ? scoped.trace
+      : trace;
 
   const uniqueBrowserOrigins = useMemo(() => {
     const seen = new Set<string>();
@@ -838,10 +855,10 @@ export function TraceJourney({
             >
               <button
                 type="button"
-                onClick={() => setScopeMode('focused')}
+                onClick={() => handleScopeModeChange('focused')}
                 className={cn(
                   'rounded-full px-2.5 py-1 font-semibold transition-colors',
-                  scopeMode === 'focused'
+                  effectiveScopeMode === 'focused'
                     ? 'bg-[#ea2845] text-white'
                     : 'text-muted-foreground hover:text-foreground',
                 )}
@@ -850,10 +867,10 @@ export function TraceJourney({
               </button>
               <button
                 type="button"
-                onClick={() => setScopeMode('full')}
+                onClick={() => handleScopeModeChange('full')}
                 className={cn(
                   'rounded-full px-2.5 py-1 font-semibold transition-colors',
-                  scopeMode === 'full'
+                  effectiveScopeMode === 'full'
                     ? 'bg-secondary text-foreground'
                     : 'text-muted-foreground hover:text-foreground',
                 )}
