@@ -1,4 +1,4 @@
-import { LogLevelBadge } from '@/components/data/badges';
+import { ApplicationBadge, LogLevelBadge } from '@/components/data/badges';
 import { JsonBlock } from '@/components/data/code-block';
 import { CopyButton, IdChip } from '@/components/data/copy';
 import {
@@ -20,82 +20,20 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useApplicationNames } from '@/features/applications/use-application-names';
 import { useTimezone } from '@/features/timezone/timezone-context';
 import type { LogItemDto } from '@/lib/api/generated/api';
-import type { CodeFrameView } from '@/lib/code-frames';
+import { extractLogSourceInfo } from '@/lib/code-frames';
 import { formatFullDateTime, shortId } from '@/lib/format';
 import { paths } from '@/lib/paths';
 import { useProjectRef } from '@/lib/scope-hooks';
-import { ArrowUpRightIcon, ChevronDownIcon, ChevronUpIcon } from 'lucide-react';
+import {
+  ArrowUpRightIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  GitBranchIcon,
+} from 'lucide-react';
 import { useEffect } from 'react';
-
-function extractSourceInfo(
-  attributes: Record<string, unknown> | null | undefined,
-): {
-  sourceLocation: string | null;
-  frameView: CodeFrameView | null;
-  remainingAttributes: Record<string, unknown> | null;
-} {
-  if (!attributes) {
-    return {
-      sourceLocation: null,
-      frameView: null,
-      remainingAttributes: null,
-    };
-  }
-  const sourceFile =
-    typeof attributes.sourceFile === 'string' && attributes.sourceFile
-      ? attributes.sourceFile
-      : null;
-  const sourceLine =
-    typeof attributes.sourceLine === 'number' &&
-    Number.isInteger(attributes.sourceLine) &&
-    attributes.sourceLine > 0
-      ? attributes.sourceLine
-      : null;
-  const sourceFunction =
-    typeof attributes.sourceFunction === 'string' && attributes.sourceFunction
-      ? attributes.sourceFunction
-      : null;
-  const sourceLocation = sourceFile
-    ? `${sourceFile}${sourceLine !== null ? `:${sourceLine}` : ''}`
-    : null;
-
-  let frameView: CodeFrameView | null = null;
-  const rawFrame = attributes.sourceFrame;
-  if (typeof rawFrame === 'object' && rawFrame !== null) {
-    const f = rawFrame as Record<string, unknown>;
-    if (
-      typeof f.file === 'string' &&
-      typeof f.line === 'number' &&
-      Number.isInteger(f.line) &&
-      typeof f.firstLine === 'number' &&
-      Number.isInteger(f.firstLine) &&
-      Array.isArray(f.lines) &&
-      f.lines.length > 0 &&
-      f.lines.every((l) => typeof l === 'string') &&
-      f.line >= f.firstLine &&
-      f.line < f.firstLine + f.lines.length
-    ) {
-      frameView = {
-        file: f.file,
-        line: f.line,
-        firstLine: f.firstLine,
-        lines: f.lines,
-        functionName: sourceFunction,
-        column: null,
-        isTopOfStack: true,
-      };
-    }
-  }
-
-  const { sourceFrame: _omitted, ...rest } = attributes;
-  return {
-    sourceLocation,
-    frameView,
-    remainingAttributes: Object.keys(rest).length > 0 ? rest : null,
-  };
-}
 
 function codeFrameToneForLevel(level: LogItemDto['level']): CodeFrameTone {
   switch (level) {
@@ -125,10 +63,12 @@ export function LogDetailSheet({
   showTraceLinks?: boolean;
 }) {
   const project = useProjectRef();
+  const names = useApplicationNames();
   const {
     state: { timeZone, offsetLabel },
   } = useTimezone();
   const log = selectedIndex >= 0 ? logs[selectedIndex] : undefined;
+  const appName = log ? (names.get(log.applicationId) ?? log.serviceId) : '';
   const hasPrev = selectedIndex > 0;
   const hasNext = selectedIndex >= 0 && selectedIndex < logs.length - 1;
 
@@ -147,9 +87,8 @@ export function LogDetailSheet({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [log, hasPrev, hasNext, selectedIndex, onSelectIndex]);
 
-  const { sourceLocation, frameView, remainingAttributes } = extractSourceInfo(
-    log?.attributes,
-  );
+  const { sourceLocation, frameView, remainingAttributes } =
+    extractLogSourceInfo(log?.attributes);
 
   return (
     <Sheet
@@ -168,11 +107,38 @@ export function LogDetailSheet({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
                   <LogLevelBadge level={log.level} />
+                  <ApplicationBadge name={appName} />
                   <SheetTitle className="truncate font-mono text-sm">
                     {log.context || 'Application Log'}
                   </SheetTitle>
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1.5">
+                  {showTraceLinks ? (
+                    log.traceId ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        asChild
+                        className="h-7 border-[#ea2845] bg-[#ea2845] px-2.5 text-xs font-semibold text-white shadow-[0_0_14px_-4px_rgba(234,40,69,0.65)] hover:border-[#d61f3c] hover:bg-[#d61f3c] hover:text-white"
+                      >
+                        <ScopedLink
+                          to={paths.trace(project, log.traceId)}
+                          search={{ logId: log.id }}
+                          onClick={onClose}
+                        >
+                          <GitBranchIcon className="size-3.5" />
+                          View Journey
+                        </ScopedLink>
+                      </Button>
+                    ) : (
+                      <span
+                        title="This log was emitted without a trace ID"
+                        className="inline-flex h-7 items-center gap-1 rounded-md border border-dashed px-2 font-mono text-[11px] text-muted-foreground"
+                      >
+                        No trace ID
+                      </span>
+                    )
+                  ) : null}
                   <span className="mr-1 font-mono text-xs text-muted-foreground tabular-nums">
                     {selectedIndex + 1} / {logs.length}
                   </span>
@@ -264,7 +230,10 @@ export function LogDetailSheet({
                     </h3>
                     <div className="rounded-xl border bg-background/40 px-4 py-2">
                       <KeyValueList>
-                        <KeyValue label="Service">{log.serviceId}</KeyValue>
+                        <KeyValue label="Application">
+                          <ApplicationBadge name={appName} />
+                        </KeyValue>
+                        <KeyValue label="Instance">{log.serviceId}</KeyValue>
                         <KeyValue label="Application ID">
                           <IdChip value={log.applicationId} length={16} />
                         </KeyValue>
@@ -292,6 +261,8 @@ export function LogDetailSheet({
                               {showTraceLinks ? (
                                 <ScopedLink
                                   to={paths.trace(project, log.traceId)}
+                                  search={{ logId: log.id }}
+                                  onClick={onClose}
                                   className="inline-flex items-center gap-1 font-mono text-xs text-primary hover:underline"
                                 >
                                   {shortId(log.traceId, 16)}

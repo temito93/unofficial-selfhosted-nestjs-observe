@@ -1,4 +1,4 @@
-import { JobStatusBadge } from '@/components/data/badges';
+import { ApplicationBadge, JobStatusBadge } from '@/components/data/badges';
 import { CallComparison } from '@/components/data/call-comparison';
 import { IdChip } from '@/components/data/copy';
 import {
@@ -12,7 +12,7 @@ import { Page, PageActions, PageHeader } from '@/components/page';
 import { Panel, PanelBody, PanelHeader } from '@/components/panel';
 import { ScopedLink } from '@/components/scoped-link';
 import { ErrorPanel } from '@/components/trace/error-panel';
-import { TraceWaterfall } from '@/components/trace/trace-waterfall';
+import { ExecutionTracePanel } from '@/components/trace/execution-trace-panel';
 import { Button } from '@/components/ui/button';
 import { useApplicationNames } from '@/features/applications/use-application-names';
 import { useLiveHold } from '@/features/live/live-context';
@@ -23,7 +23,7 @@ import { paths } from '@/lib/paths';
 import { useScope } from '@/lib/scope-hooks';
 import { windowPhrase } from '@/lib/time-window';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { SquareTerminalIcon } from 'lucide-react';
+import { GitBranchIcon, SquareTerminalIcon } from 'lucide-react';
 import { useParams } from 'react-router';
 import { jobDetailQueryOptions, jobStatsQueryOptions } from './queries';
 
@@ -41,14 +41,31 @@ export function JobDetailPage() {
     (g) => g.queue === job.queue && g.name === job.name,
   );
   const tagCount = Object.keys(job.tags).length;
+  const serviceName = names.get(job.applicationId) ?? job.serviceId;
 
   return (
     <Page>
       <PageHeader>
         <ProjectTitle subtitle="Queue and cron runs: duration, wait time and failures.">
-          Jobs
+          <span className="inline-flex flex-wrap items-center gap-2.5">
+            <span>Jobs</span>
+            <ApplicationBadge name={serviceName} />
+          </span>
         </ProjectTitle>
         <PageActions>
+          <Button
+            variant="outline"
+            size="xl"
+            asChild
+            className="border-[#ea2845] bg-[#ea2845] font-semibold text-white shadow-[0_0_16px_-4px_rgba(234,40,69,0.65)] hover:border-[#d61f3c] hover:bg-[#d61f3c] hover:text-white"
+          >
+            <ScopedLink
+              to={paths.trace(scope.project, job.traceId)}
+              search={{ executionId: job.id }}
+            >
+              <GitBranchIcon /> View Journey
+            </ScopedLink>
+          </Button>
           <Button variant="outline" size="xl" asChild>
             <ScopedLink
               to={paths.logs(scope.project)}
@@ -97,9 +114,10 @@ export function JobDetailPage() {
               {job.attemptsMade ?? '–'}
               {job.maxAttempts ? ` of ${job.maxAttempts}` : ''}
             </KeyValue>
-            <KeyValue label="Application">
-              {names.get(job.applicationId) ?? job.serviceId}
+            <KeyValue label="Service">
+              <ApplicationBadge name={serviceName} />
             </KeyValue>
+            <KeyValue label="Application">{serviceName}</KeyValue>
             <KeyValue label="Instance">{job.serviceId}</KeyValue>
             <KeyValue label="Version">
               <VersionLink version={job.serviceVersion} />
@@ -123,6 +141,16 @@ export function JobDetailPage() {
 
       {job.error ? <ErrorPanel error={job.error} /> : null}
 
+      <ExecutionTracePanel
+        project={scope.project}
+        traceId={job.traceId}
+        executionId={job.id}
+        rootLabel={`${job.queue}/${job.name}`}
+        durationMs={job.durationMs}
+        rootFailed={job.status === 'failed'}
+        spans={job.trace}
+      />
+
       {stats ? (
         <CallComparison
           durationMs={job.durationMs}
@@ -132,18 +160,6 @@ export function JobDetailPage() {
           rangePhrase={windowPhrase(scope)}
         />
       ) : null}
-
-      <Panel>
-        <PanelHeader title="Waterfall" />
-        <PanelBody>
-          <TraceWaterfall
-            rootLabel={`${job.queue}/${job.name}`}
-            durationMs={job.durationMs}
-            rootFailed={job.status === 'failed'}
-            spans={job.trace}
-          />
-        </PanelBody>
-      </Panel>
 
       {tagCount > 0 ? (
         <Panel>

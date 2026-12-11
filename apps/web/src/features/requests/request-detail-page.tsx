@@ -1,4 +1,9 @@
-import { MethodBadge, StatusCodeBadge } from '@/components/data/badges';
+import {
+  ApplicationBadge,
+  FrontendOriginBadge,
+  MethodBadge,
+  StatusCodeBadge,
+} from '@/components/data/badges';
 import { CallComparison } from '@/components/data/call-comparison';
 import { JsonBlock } from '@/components/data/code-block';
 import { IdChip } from '@/components/data/copy';
@@ -13,7 +18,7 @@ import { Page, PageActions, PageHeader } from '@/components/page';
 import { Panel, PanelBody, PanelHeader } from '@/components/panel';
 import { ScopedLink } from '@/components/scoped-link';
 import { ErrorPanel } from '@/components/trace/error-panel';
-import { TraceWaterfall } from '@/components/trace/trace-waterfall';
+import { ExecutionTracePanel } from '@/components/trace/execution-trace-panel';
 import { Button } from '@/components/ui/button';
 import { useApplicationNames } from '@/features/applications/use-application-names';
 import { useLiveHold } from '@/features/live/live-context';
@@ -24,7 +29,7 @@ import { paths } from '@/lib/paths';
 import { useScope } from '@/lib/scope-hooks';
 import { windowPhrase } from '@/lib/time-window';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { SquareTerminalIcon } from 'lucide-react';
+import { GitBranchIcon, SquareTerminalIcon } from 'lucide-react';
 import { useParams } from 'react-router';
 import { operationsQueryOptions, requestDetailQueryOptions } from './queries';
 
@@ -43,14 +48,31 @@ export function RequestDetailPage() {
       op.operationId === request.operationId && op.method === request.method,
   );
   const tagCount = Object.keys(request.tags).length;
+  const serviceName = names.get(request.applicationId) ?? request.serviceId;
 
   return (
     <Page>
       <PageHeader>
         <ProjectTitle subtitle="Throughput, latency and failures per operation.">
-          Requests
+          <span className="inline-flex flex-wrap items-center gap-2.5">
+            <span>Requests</span>
+            <ApplicationBadge name={serviceName} />
+          </span>
         </ProjectTitle>
         <PageActions>
+          <Button
+            variant="outline"
+            size="xl"
+            asChild
+            className="border-[#ea2845] bg-[#ea2845] font-semibold text-white shadow-[0_0_16px_-4px_rgba(234,40,69,0.65)] hover:border-[#d61f3c] hover:bg-[#d61f3c] hover:text-white"
+          >
+            <ScopedLink
+              to={paths.trace(scope.project, request.traceId)}
+              search={{ executionId: request.id }}
+            >
+              <GitBranchIcon /> View Journey
+            </ScopedLink>
+          </Button>
           <Button variant="outline" size="xl" asChild>
             <ScopedLink
               to={paths.logs(scope.project)}
@@ -78,6 +100,21 @@ export function RequestDetailPage() {
               <MethodBadge method={request.method} />
               <RoutePath value={request.url ?? request.operationId} />
             </KeyValue>
+            <KeyValue label="Service">
+              <ApplicationBadge name={serviceName} />
+            </KeyValue>
+            {request.browserOrigin ? (
+              <KeyValue label="Frontend page">
+                <FrontendOriginBadge
+                  appName={request.browserOrigin.browserApplicationName}
+                  route={request.browserOrigin.route}
+                  to={paths.browserApp(
+                    scope.project,
+                    request.browserOrigin.browserApplicationId,
+                  )}
+                />
+              </KeyValue>
+            ) : null}
             <KeyValue label="Duration">
               {formatDuration(request.durationMs)}
             </KeyValue>
@@ -105,9 +142,7 @@ export function RequestDetailPage() {
             <KeyValue label="Protocol">
               {request.protocol.toUpperCase()}
             </KeyValue>
-            <KeyValue label="Application">
-              {names.get(request.applicationId) ?? request.serviceId}
-            </KeyValue>
+            <KeyValue label="Application">{serviceName}</KeyValue>
             <KeyValue label="Instance">{request.serviceId}</KeyValue>
             <KeyValue label="Version">
               <VersionLink version={request.serviceVersion} />
@@ -127,6 +162,16 @@ export function RequestDetailPage() {
 
       {request.error ? <ErrorPanel error={request.error} /> : null}
 
+      <ExecutionTracePanel
+        project={scope.project}
+        traceId={request.traceId}
+        executionId={request.id}
+        rootLabel={request.operationId}
+        durationMs={request.durationMs}
+        rootFailed={request.hasError}
+        spans={request.trace}
+      />
+
       {stats ? (
         <CallComparison
           durationMs={request.durationMs}
@@ -136,18 +181,6 @@ export function RequestDetailPage() {
           rangePhrase={windowPhrase(scope)}
         />
       ) : null}
-
-      <Panel>
-        <PanelHeader title="Waterfall" />
-        <PanelBody>
-          <TraceWaterfall
-            rootLabel={request.operationId}
-            durationMs={request.durationMs}
-            rootFailed={request.hasError}
-            spans={request.trace}
-          />
-        </PanelBody>
-      </Panel>
 
       {tagCount > 0 ? (
         <Panel>

@@ -1,6 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'kysely';
 import { KYSELY, type Db } from '../database/database.types.js';
+import type { BrowserOriginDto } from '../telemetry/requests/requests.dto.js';
+import {
+  findBrowserOriginsByTraceIds,
+  normalizeTraceUuid,
+} from './browser-trace-lookup.js';
 import type {
   BrowserAppDto,
   BrowserErrorGroupDto,
@@ -437,6 +442,18 @@ export class BrowserRepository {
       causes: row.causes ?? [],
       frames: (row.frames as BrowserFrameDto[] | null) ?? [],
     }));
+  }
+
+  async findByTraceId(
+    projectId: string,
+    traceId: string,
+  ): Promise<BrowserOriginDto[]> {
+    const normalized = normalizeTraceUuid(traceId);
+    if (!normalized) return [];
+    const byTraceId = await findBrowserOriginsByTraceIds(this.db, projectId, [
+      normalized,
+    ]);
+    return byTraceId.get(normalized) ?? [];
   }
 
   /**

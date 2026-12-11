@@ -53,12 +53,26 @@ export class RequestsQueryDto extends PageQueryDto {
   userId?: string;
 }
 
+export class BrowserOriginDto {
+  browserApplicationId: string;
+  browserApplicationName: string;
+  route: string;
+  name: string;
+  spanId: string;
+  startedAt: string;
+  durationMs: number;
+  @ApiProperty({ type: Number, nullable: true })
+  statusCode: number | null;
+}
+
 export class OperationStatsDto {
   operationId: string;
   /** `http`, `rpc`, `grpc`, `graphql` or `ws`. */
   protocol: string;
   @ApiProperty({ type: String, nullable: true })
   method: string | null;
+  @ApiProperty({ type: [String] })
+  applicationIds: string[];
   count: number;
   errorCount: number;
   /** Ratio 0..1. */
@@ -87,6 +101,8 @@ export class RequestListItemDto {
   @ApiProperty({ type: String, nullable: true })
   userId: string | null;
   hasError: boolean;
+  @ApiPropertyOptional({ type: BrowserOriginDto, nullable: true })
+  browserOrigin?: BrowserOriginDto | null;
 }
 
 export class RequestDetailDto extends RequestListItemDto {

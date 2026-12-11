@@ -201,3 +201,80 @@ export function frameLocation(frame: {
 }): string {
   return `${frame.file}:${frame.line}${frame.column === null ? '' : `:${frame.column}`}`;
 }
+
+export interface LogSourceInfo {
+  sourceLocation: string | null;
+  sourceBasename: string | null;
+  frameView: CodeFrameView | null;
+  remainingAttributes: Record<string, unknown> | null;
+}
+
+/** Extracts `sourceFile`/`sourceLine`/`sourceFrame` metadata attached to log attributes. */
+export function extractLogSourceInfo(
+  attributes: Record<string, unknown> | null | undefined,
+): LogSourceInfo {
+  if (!attributes) {
+    return {
+      sourceLocation: null,
+      sourceBasename: null,
+      frameView: null,
+      remainingAttributes: null,
+    };
+  }
+  const sourceFile =
+    typeof attributes.sourceFile === 'string' && attributes.sourceFile
+      ? attributes.sourceFile
+      : null;
+  const sourceLine =
+    typeof attributes.sourceLine === 'number' &&
+    Number.isInteger(attributes.sourceLine) &&
+    attributes.sourceLine > 0
+      ? attributes.sourceLine
+      : null;
+  const sourceFunction =
+    typeof attributes.sourceFunction === 'string' && attributes.sourceFunction
+      ? attributes.sourceFunction
+      : null;
+  const sourceLocation = sourceFile
+    ? `${sourceFile}${sourceLine !== null ? `:${sourceLine}` : ''}`
+    : null;
+  const sourceBasename = sourceFile
+    ? `${sourceFile.slice(sourceFile.lastIndexOf('/') + 1)}${sourceLine !== null ? `:${sourceLine}` : ''}`
+    : null;
+
+  let frameView: CodeFrameView | null = null;
+  const rawFrame = attributes.sourceFrame;
+  if (typeof rawFrame === 'object' && rawFrame !== null) {
+    const f = rawFrame as Record<string, unknown>;
+    if (
+      typeof f.file === 'string' &&
+      typeof f.line === 'number' &&
+      Number.isInteger(f.line) &&
+      typeof f.firstLine === 'number' &&
+      Number.isInteger(f.firstLine) &&
+      Array.isArray(f.lines) &&
+      f.lines.length > 0 &&
+      f.lines.every((l) => typeof l === 'string') &&
+      f.line >= f.firstLine &&
+      f.line < f.firstLine + f.lines.length
+    ) {
+      frameView = {
+        file: f.file,
+        line: f.line,
+        firstLine: f.firstLine,
+        lines: f.lines,
+        functionName: sourceFunction,
+        column: null,
+        isTopOfStack: true,
+      };
+    }
+  }
+
+  const { sourceFrame: _omitted, ...rest } = attributes;
+  return {
+    sourceLocation,
+    sourceBasename,
+    frameView,
+    remainingAttributes: Object.keys(rest).length > 0 ? rest : null,
+  };
+}

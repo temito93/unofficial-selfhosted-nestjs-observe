@@ -182,6 +182,22 @@ export function ErrorGroupPage() {
                 </ScopedLink>
               </>
             ) : null}
+            {group.sampleTraceId ? (
+              <>
+                {' '}
+                <ScopedLink
+                  to={paths.trace(scope.project, group.sampleTraceId)}
+                  search={
+                    group.sampleExecutionId
+                      ? { executionId: group.sampleExecutionId }
+                      : undefined
+                  }
+                  className="inline-flex items-center gap-1 rounded-md border border-[#ea2845] bg-[#ea2845] px-2 py-0.5 font-mono text-xs font-semibold text-white shadow-[0_0_12px_-3px_rgba(234,40,69,0.65)] transition-colors hover:bg-[#d61f3c]"
+                >
+                  View Journey →
+                </ScopedLink>
+              </>
+            ) : null}
           </p>
           {frames.length > 0 ? (
             <CodeFrameList frames={frames} />

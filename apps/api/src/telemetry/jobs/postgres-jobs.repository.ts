@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { Selectable, SelectQueryBuilder } from 'kysely';
+import { sql, type Selectable, type SelectQueryBuilder } from 'kysely';
 import {
   KYSELY,
   type Database,
@@ -90,6 +90,9 @@ export class PostgresJobsRepository extends JobsRepository {
         .where(inScope)
         .select((eb) => [
           ...keys,
+          sql<string[]>`array_agg(distinct application_id)`.as(
+            'application_ids',
+          ),
           sumOf('count').as('count'),
           sumOf('failed').as('failed_count'),
           sumOf('sum_ms').as('sum_ms'),
@@ -117,6 +120,7 @@ export class PostgresJobsRepository extends JobsRepository {
     return rows.map((row) => ({
       queue: row.queue,
       name: row.name,
+      applicationIds: row.application_ids ?? [],
       count: row.count,
       failedCount: row.failed_count,
       failureRate: ratio(row.failed_count, row.count),

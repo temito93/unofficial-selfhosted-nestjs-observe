@@ -1,4 +1,6 @@
+import { ApplicationBadge } from '@/components/data/badges';
 import { ScopedLink } from '@/components/scoped-link';
+import { useApplicationNames } from '@/features/applications/use-application-names';
 import { useTimezone } from '@/features/timezone/timezone-context';
 import type { LogItemDto, LogLevel } from '@/lib/api/generated/api';
 import {
@@ -14,7 +16,7 @@ import { memo, useMemo, useState, type ReactNode } from 'react';
 import { LogDetailSheet } from './log-detail-sheet';
 
 const ROW =
-  'grid grid-cols-[18px_64px_56px_minmax(0,1fr)_auto] md:grid-cols-[18px_102px_58px_minmax(0,150px)_minmax(0,1fr)_auto] items-center gap-x-3 px-4';
+  'grid grid-cols-[18px_64px_56px_minmax(0,1fr)_auto] md:grid-cols-[18px_102px_58px_minmax(0,130px)_minmax(0,140px)_minmax(0,1fr)_auto] items-center gap-x-3 px-4';
 
 const LEVEL_TEXT_CLASS: Record<LogLevel, string> = {
   fatal: 'font-semibold text-[#d13a6b]',
@@ -99,6 +101,7 @@ export function LogStream({
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hoveredTraceId, setHoveredTraceId] = useState<string | null>(null);
+  const names = useApplicationNames();
   const selectedIndex =
     selectedId !== null ? logs.findIndex((log) => log.id === selectedId) : -1;
 
@@ -129,6 +132,7 @@ export function LogStream({
               <span />
               <span>Time</span>
               <span>Level</span>
+              <span className="hidden md:inline">Service</span>
               <span className="hidden md:inline">Context</span>
               <span>Message</span>
               <span />
@@ -142,6 +146,7 @@ export function LogStream({
                 <LogLine
                   key={log.id}
                   log={log}
+                  serviceName={names.get(log.applicationId) ?? log.serviceId}
                   selected={log.id === selectedId}
                   showTraceLink={showTraceLinks}
                   traceCount={
@@ -184,6 +189,7 @@ export function LogStream({
 
 const LogLine = memo(function LogLine({
   log,
+  serviceName,
   selected,
   showTraceLink,
   traceCount,
@@ -194,6 +200,7 @@ const LogLine = memo(function LogLine({
   onSelect,
 }: {
   log: LogItemDto;
+  serviceName: string;
   selected: boolean;
   showTraceLink: boolean;
   traceCount: number;
@@ -277,6 +284,10 @@ const LogLine = memo(function LogLine({
         {log.level ?? '–'}
       </span>
 
+      <span className="hidden min-w-0 md:inline-flex">
+        <ApplicationBadge name={serviceName} className="max-w-full" />
+      </span>
+
       <span
         className="hidden truncate text-foreground/65 md:inline"
         title={log.context ?? undefined}
@@ -285,6 +296,12 @@ const LogLine = memo(function LogLine({
       </span>
 
       <span className="flex min-w-0 items-center gap-2">
+        <span
+          className="inline-flex shrink-0 rounded bg-secondary px-1 py-0.5 text-[10px] text-muted-foreground md:hidden"
+          title={serviceName}
+        >
+          {serviceName}
+        </span>
         <span
           className={cn(
             'min-w-0 truncate leading-[19px]',

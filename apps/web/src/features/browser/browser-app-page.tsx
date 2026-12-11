@@ -1,4 +1,8 @@
-import { MethodBadge, StatusCodeBadge } from '@/components/data/badges';
+import {
+  ApplicationBadge,
+  MethodBadge,
+  StatusCodeBadge,
+} from '@/components/data/badges';
 import { MessageRow, NumCell, TableFrame } from '@/components/data/data-table';
 import { RelativeTime } from '@/components/data/relative-time';
 import { Page, PageActions, PageHeader } from '@/components/page';
@@ -23,7 +27,7 @@ import { paths } from '@/lib/paths';
 import { useProjectRef } from '@/lib/scope-hooks';
 import { cn } from '@/lib/utils';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { ArrowUpRightIcon } from 'lucide-react';
+import { ArrowUpRightIcon, GitBranchIcon, XIcon } from 'lucide-react';
 import { Fragment, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router';
 import {
@@ -127,6 +131,7 @@ export function BrowserAppPage() {
   const appId = useParams().appId ?? '';
   const [hours, setHours] = useState<number>(DEFAULT_BROWSER_HOURS);
   const [failedOnly, setFailedOnly] = useState(false);
+  const [selectedRoute, setSelectedRoute] = useState<string | undefined>();
   const [openGroup, setOpenGroup] = useState<string>();
   const { data: app } = useSuspenseQuery(
     browserAppQueryOptions(project, appId),
@@ -136,6 +141,13 @@ export function BrowserAppPage() {
   const errors = useQuery(browserErrorsQueryOptions(project, appId, hours));
   const requests = useQuery(
     browserRequestsQueryOptions(project, appId, hours, failedOnly),
+  );
+
+  const visibleErrors = (errors.data ?? []).filter(
+    (group) => !selectedRoute || group.route === selectedRoute,
+  );
+  const visibleRequests = (requests.data ?? []).filter(
+    (req) => !selectedRoute || req.route === selectedRoute,
   );
 
   return (
@@ -149,21 +161,37 @@ export function BrowserAppPage() {
           }
           subtitle={`Allowed origins: ${app.allowedOrigins.join(', ') || 'none'} · kept ${app.retentionDays} days`}
         >
-          {app.name}
+          <span className="inline-flex flex-wrap items-center gap-2.5">
+            <span>{app.name}</span>
+            <ApplicationBadge name={app.allowedOrigins[0] ?? 'browser'} />
+          </span>
         </ProjectTitle>
         <PageActions>
-          <div className="flex gap-1" role="group" aria-label="Time window">
-            {BROWSER_WINDOWS.map((window) => (
+          <div className="flex flex-wrap items-center gap-2">
+            {selectedRoute ? (
               <Button
-                key={window.value}
                 size="sm"
-                variant={hours === window.value ? 'inverse' : 'outline'}
-                aria-pressed={hours === window.value}
-                onClick={() => setHours(window.value)}
+                variant="outline"
+                onClick={() => setSelectedRoute(undefined)}
+                className="gap-1.5 font-mono text-xs"
               >
-                {window.label}
+                <span>Route: {selectedRoute}</span>
+                <XIcon className="size-3.5" />
               </Button>
-            ))}
+            ) : null}
+            <div className="flex gap-1" role="group" aria-label="Time window">
+              {BROWSER_WINDOWS.map((window) => (
+                <Button
+                  key={window.value}
+                  size="sm"
+                  variant={hours === window.value ? 'inverse' : 'outline'}
+                  aria-pressed={hours === window.value}
+                  onClick={() => setHours(window.value)}
+                >
+                  {window.label}
+                </Button>
+              ))}
+            </div>
           </div>
         </PageActions>
       </PageHeader>
@@ -203,7 +231,19 @@ export function BrowserAppPage() {
       </Panel>
 
       <Panel>
-        <PanelHeader title="Routes" />
+        <PanelHeader
+          title={
+            <span className="inline-flex items-center gap-2">
+              <span>Routes</span>
+              <ApplicationBadge name={app.name} />
+            </span>
+          }
+          aside={
+            <span className="text-xs text-muted-foreground">
+              Click a route to filter errors and requests
+            </span>
+          }
+        />
         <TableFrame className="rounded-none border-0">
           <Table>
             <TableHeader>
@@ -219,20 +259,41 @@ export function BrowserAppPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {(routes.data ?? []).map((route) => (
-                <TableRow key={route.route}>
-                  <TableCell className="font-mono text-xs">
-                    {route.route}
-                  </TableCell>
-                  <NumCell>{formatCount(route.views)}</NumCell>
-                  <NumCell>{formatCount(route.errors)}</NumCell>
-                  {VITALS.map((vital) => (
-                    <NumCell key={vital.name}>
-                      <Vital name={vital.name} vitals={route.vitals} />
-                    </NumCell>
-                  ))}
-                </TableRow>
-              ))}
+              {(routes.data ?? []).map((route) => {
+                const isSelected = selectedRoute === route.route;
+                return (
+                  <TableRow
+                    key={route.route}
+                    className={cn(
+                      'cursor-pointer transition-colors hover:bg-muted/30',
+                      isSelected && 'bg-[#ea2845]/[0.08]',
+                    )}
+                    onClick={() =>
+                      setSelectedRoute((current) =>
+                        current === route.route ? undefined : route.route,
+                      )
+                    }
+                  >
+                    <TableCell className="font-mono text-xs">
+                      <span className="inline-flex items-center gap-2">
+                        <span>{route.route}</span>
+                        {isSelected ? (
+                          <span className="rounded bg-[#ea2845]/20 px-1.5 py-0.5 text-[10px] text-[#f25a72] uppercase">
+                            filtered
+                          </span>
+                        ) : null}
+                      </span>
+                    </TableCell>
+                    <NumCell>{formatCount(route.views)}</NumCell>
+                    <NumCell>{formatCount(route.errors)}</NumCell>
+                    {VITALS.map((vital) => (
+                      <NumCell key={vital.name}>
+                        <Vital name={vital.name} vitals={route.vitals} />
+                      </NumCell>
+                    ))}
+                  </TableRow>
+                );
+              })}
               {routes.data?.length === 0 ? (
                 <MessageRow colSpan={7}>No views in this window</MessageRow>
               ) : null}
@@ -242,7 +303,19 @@ export function BrowserAppPage() {
       </Panel>
 
       <Panel>
-        <PanelHeader title="Errors" />
+        <PanelHeader
+          title={
+            <span className="inline-flex items-center gap-2">
+              <span>Errors</span>
+              <ApplicationBadge name={app.name} />
+              {selectedRoute ? (
+                <span className="font-mono text-xs text-[#f25a72]">
+                  {selectedRoute}
+                </span>
+              ) : null}
+            </span>
+          }
+        />
         <TableFrame className="rounded-none border-0">
           <Table>
             <TableHeader>
@@ -256,7 +329,7 @@ export function BrowserAppPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {(errors.data ?? []).map((group) => (
+              {visibleErrors.map((group) => (
                 <Fragment key={group.fingerprint}>
                   <TableRow
                     className="cursor-pointer"
@@ -275,7 +348,10 @@ export function BrowserAppPage() {
                       </span>
                     </TableCell>
                     <TableCell className="font-mono text-xs">
-                      {group.route ?? '—'}
+                      <span className="inline-flex items-center gap-1.5">
+                        <ApplicationBadge name={app.name} />
+                        <span>{group.route ?? '—'}</span>
+                      </span>
                     </TableCell>
                     <TableCell className="font-mono text-xs">
                       {group.release ?? '—'}
@@ -295,8 +371,12 @@ export function BrowserAppPage() {
                   ) : null}
                 </Fragment>
               ))}
-              {errors.data?.length === 0 ? (
-                <MessageRow colSpan={6}>No errors in this window</MessageRow>
+              {visibleErrors.length === 0 ? (
+                <MessageRow colSpan={6}>
+                  {selectedRoute
+                    ? `No errors for ${selectedRoute} in this window`
+                    : 'No errors in this window'}
+                </MessageRow>
               ) : null}
             </TableBody>
           </Table>
@@ -305,7 +385,17 @@ export function BrowserAppPage() {
 
       <Panel>
         <PanelHeader
-          title="Requests"
+          title={
+            <span className="inline-flex items-center gap-2">
+              <span>Requests</span>
+              <ApplicationBadge name={app.name} />
+              {selectedRoute ? (
+                <span className="font-mono text-xs text-[#f25a72]">
+                  {selectedRoute}
+                </span>
+              ) : null}
+            </span>
+          }
           aside={
             <Button
               size="sm"
@@ -321,7 +411,7 @@ export function BrowserAppPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Page route</TableHead>
+                <TableHead>Frontend page</TableHead>
                 <TableHead>Backend endpoint</TableHead>
                 <TableHead className="text-right">Status</TableHead>
                 <TableHead className="text-right">Duration</TableHead>
@@ -330,12 +420,15 @@ export function BrowserAppPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {(requests.data ?? []).map((request) => {
+              {visibleRequests.map((request) => {
                 const { method, path } = splitRequestName(request.name);
                 return (
                   <TableRow key={request.spanId}>
                     <TableCell className="font-mono text-xs text-foreground">
-                      {request.route}
+                      <span className="inline-flex flex-wrap items-center gap-1.5">
+                        <ApplicationBadge name={app.name} />
+                        <span>{request.route}</span>
+                      </span>
                     </TableCell>
                     <TableCell className="font-mono text-xs">
                       <span className="inline-flex flex-wrap items-center gap-2">
@@ -357,17 +450,30 @@ export function BrowserAppPage() {
                     <NumCell>{formatDuration(request.durationMs)}</NumCell>
                     <TableCell className="text-xs">
                       {request.backend ? (
-                        <ScopedLink
-                          to={paths.request(project, request.backend.requestId)}
-                          className="inline-flex items-center gap-1 font-mono text-primary hover:underline"
-                        >
-                          <span>
-                            {request.backend.applicationName} ·{' '}
-                            {request.backend.statusCode ?? '—'} ·{' '}
-                            {formatDuration(request.backend.durationMs)}
-                          </span>
-                          <ArrowUpRightIcon className="size-3" />
-                        </ScopedLink>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <ScopedLink
+                            to={paths.request(
+                              project,
+                              request.backend.requestId,
+                            )}
+                            className="inline-flex items-center gap-1 font-mono text-primary hover:underline"
+                          >
+                            <span>
+                              {request.backend.applicationName} ·{' '}
+                              {request.backend.statusCode ?? '—'} ·{' '}
+                              {formatDuration(request.backend.durationMs)}
+                            </span>
+                            <ArrowUpRightIcon className="size-3" />
+                          </ScopedLink>
+                          <ScopedLink
+                            to={paths.trace(project, request.traceId)}
+                            search={{ executionId: request.backend.requestId }}
+                            className="inline-flex items-center gap-1 rounded border border-[#ea2845] bg-[#ea2845] px-2 py-0.5 font-mono text-[11px] font-semibold text-white shadow-[0_0_12px_-4px_rgba(234,40,69,0.6)] hover:bg-[#d61f3c]"
+                          >
+                            <GitBranchIcon className="size-3" />
+                            <span>View Journey</span>
+                          </ScopedLink>
+                        </div>
                       ) : (
                         <span className="text-muted-foreground">
                           {request.propagated ? 'not found' : 'no traceparent'}
@@ -380,8 +486,12 @@ export function BrowserAppPage() {
                   </TableRow>
                 );
               })}
-              {requests.data?.length === 0 ? (
-                <MessageRow colSpan={6}>No requests in this window</MessageRow>
+              {visibleRequests.length === 0 ? (
+                <MessageRow colSpan={6}>
+                  {selectedRoute
+                    ? `No requests for ${selectedRoute} in this window`
+                    : 'No requests in this window'}
+                </MessageRow>
               ) : null}
             </TableBody>
           </Table>

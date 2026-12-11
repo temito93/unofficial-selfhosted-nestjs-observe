@@ -7,12 +7,13 @@ import { ProfileWriter, TelemetryWriter } from './application/ports.js';
 import { IngestAuthGuard } from './http/ingest-auth.guard.js';
 import { IngestRateLimitGuard } from './http/ingest-rate-limit.guard.js';
 import { IngestController } from './http/ingest.controller.js';
+import { OtlpIngestController } from './http/otlp-ingest.controller.js';
 import { PostgresProfileWriter } from './infrastructure/postgres-profile.writer.js';
 import { PostgresTelemetryWriter } from './infrastructure/postgres-telemetry.writer.js';
 
 @Module({
   imports: [ApiKeysModule, RateLimitingModule],
-  controllers: [IngestController],
+  controllers: [IngestController, OtlpIngestController],
   providers: [
     IngestTelemetryUseCase,
     IngestProfilesUseCase,

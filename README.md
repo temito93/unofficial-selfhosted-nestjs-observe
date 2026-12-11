@@ -44,6 +44,7 @@
   - [Required vs Defaults Summary](#required-vs-defaults-summary)
   - [Complete Variable Reference](#complete-variable-reference)
 - [Integrate Your NestJS Backend](#integrate-your-nestjs-backend)
+- [OpenTelemetry (OTLP/HTTP) — Java, Rust, Laravel, Go, Python](#opentelemetry-otlphttp--java-rust-laravel-go-python)
 - [Integrate Your Frontend (Browser RUM)](#integrate-your-frontend-browser-rum)
 - [Security & Retention](#security--retention)
 - [Weekly Email Reports & SMTP](#weekly-email-reports--smtp)
@@ -323,6 +324,20 @@ export class AppModule {}
 ```
 
 See [`examples/nest-inventory-api`](examples/nest-inventory-api) for a complete working NestJS service.
+
+## OpenTelemetry (OTLP/HTTP) — Java, Rust, Laravel, Go, Python
+
+Non-NestJS services can send traces and logs directly via standard OpenTelemetry **OTLP/HTTP JSON** (`POST /v1/traces` and `POST /v1/logs`, optionally gzip-compressed):
+
+```env
+OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:3023
+OTEL_EXPORTER_OTLP_PROTOCOL=http/json
+OTEL_EXPORTER_OTLP_HEADERS=x-api-key=<key>,x-api-secret=<secret>
+OTEL_SERVICE_NAME=<service-name>
+```
+
+> [!NOTE]
+> `OTEL_EXPORTER_OTLP_PROTOCOL=http/json` is required (binary `http/protobuf` returns `415 Unsupported Media Type`). Traces propagate across NestJS, Browser RUM, Java, Rust, and PHP/Laravel via standard W3C `traceparent` headers.
 
 ## Integrate Your Frontend (Browser RUM)
 

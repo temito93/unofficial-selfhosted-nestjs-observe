@@ -1,4 +1,8 @@
-import { MethodBadge } from '@/components/data/badges';
+import {
+  ApplicationBadgeList,
+  MethodBadge,
+  resolveApplicationNames,
+} from '@/components/data/badges';
 import {
   LinkRow,
   MessageRow,
@@ -35,6 +39,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useApplicationNames } from '@/features/applications/use-application-names';
 import {
   DurationPanel,
   RequestsPanel,
@@ -54,10 +59,17 @@ import { operationsQueryOptions } from './queries';
 import { RequestTable } from './request-table';
 
 type SortKey =
-  'operation' | 'method' | 'duration' | 'failureRate' | 'count' | 'lastSeenAt';
+  | 'operation'
+  | 'service'
+  | 'method'
+  | 'duration'
+  | 'failureRate'
+  | 'count'
+  | 'lastSeenAt';
 
 const accessors: SortAccessors<OperationStatsDto, SortKey> = {
   operation: (row) => row.operationId,
+  service: (row) => row.applicationIds.join(','),
   method: (row) => row.method ?? '',
   duration: (row) => row.latency.p95,
   failureRate: (row) => row.errorRate,
@@ -95,6 +107,7 @@ function applyFilters(rows: OperationStatsDto[], f: OperationFilters) {
 
 export function OperationsPage() {
   const scope = useScope();
+  const names = useApplicationNames();
   const { data: overview } = useSuspenseQuery(overviewQueryOptions(scope));
   const previous = usePreviousOverview(scope);
   const markers = useReleaseMarkers(scope);
@@ -102,6 +115,15 @@ export function OperationsPage() {
   const [tab, setTab] = useState<RequestsTab>('operations');
   const [recentStatus, setRecentStatus] = useState<RequestStatus | undefined>();
   const [filters, setFilters] = useState<OperationFilters>({ q: '' });
+
+  const accessorsWithNames = useMemo<SortAccessors<OperationStatsDto, SortKey>>(
+    () => ({
+      ...accessors,
+      service: (row) =>
+        resolveApplicationNames(row.applicationIds ?? [], names).join(', '),
+    }),
+    [names],
+  );
 
   const methods = useMemo(
     () =>
@@ -111,7 +133,7 @@ export function OperationsPage() {
     [data],
   );
   const filtered = useMemo(() => applyFilters(data, filters), [data, filters]);
-  const { sorted, sort, toggle } = useSortedRows(filtered, accessors, {
+  const { sorted, sort, toggle } = useSortedRows(filtered, accessorsWithNames, {
     key: 'count',
     direction: 'desc',
   });
@@ -204,6 +226,13 @@ export function OperationsPage() {
                       Operation ID
                     </SortableHead>
                     <SortableHead
+                      sortKey="service"
+                      sort={sort}
+                      onToggle={toggle}
+                    >
+                      Service
+                    </SortableHead>
+                    <SortableHead
                       sortKey="method"
                       sort={sort}
                       onToggle={toggle}
@@ -260,6 +289,12 @@ export function OperationsPage() {
                         </ScopedLink>
                       </TableCell>
                       <TableCell>
+                        <ApplicationBadgeList
+                          ids={op.applicationIds ?? []}
+                          names={names}
+                        />
+                      </TableCell>
+                      <TableCell>
                         <MethodBadge method={op.method ?? op.protocol} />
                       </TableCell>
                       <TableCell>
@@ -278,7 +313,7 @@ export function OperationsPage() {
                     </LinkRow>
                   ))}
                   {sorted.length === 0 ? (
-                    <MessageRow colSpan={6}>
+                    <MessageRow colSpan={7}>
                       No operation matches these filters.
                     </MessageRow>
                   ) : null}

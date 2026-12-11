@@ -1,4 +1,8 @@
-import { JobStatusBadge } from '@/components/data/badges';
+import {
+  ApplicationBadge,
+  ApplicationBadgeList,
+  JobStatusBadge,
+} from '@/components/data/badges';
 import { IdChip } from '@/components/data/copy';
 import {
   LinkRow,
@@ -28,6 +32,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { useApplicationNames } from '@/features/applications/use-application-names';
 import {
   JobsDurationPanel,
   JobsPanel,
@@ -55,6 +60,7 @@ const STATUS_OPTIONS = [
 /** One queue + job name: stats, charts and its runs. */
 export function JobGroupPage() {
   const scope = useScope();
+  const names = useApplicationNames();
   const [search, setSearch] = useTypedSearch(jobGroupSearch);
   // The loader 404s without both.
   const queue = search.queue ?? '';
@@ -88,6 +94,12 @@ export function JobGroupPage() {
                 <DottedName value={name} />
               </KeyValue>
               <KeyValue label="Queue">{queue}</KeyValue>
+              <KeyValue label="Service">
+                <ApplicationBadgeList
+                  ids={stats?.applicationIds ?? []}
+                  names={names}
+                />
+              </KeyValue>
               <KeyValue label="Avg. Duration">
                 {formatDuration(overview.jobs.latency.avg)}
               </KeyValue>
@@ -160,6 +172,7 @@ function RunTable({
   status: 'completed' | 'failed' | undefined;
 }) {
   const scope = useScope();
+  const names = useApplicationNames();
   const query = useSuspenseInfiniteQuery(
     jobListQueryOptions(scope, { queue, name, status }),
   );
@@ -185,6 +198,7 @@ function RunTable({
           <TableRow>
             <TableHead>Trace ID</TableHead>
             <TableHead>Job ID</TableHead>
+            <TableHead>Service</TableHead>
             <TableHead>Status</TableHead>
             <TableHead>Duration</TableHead>
             <TableHead>Wait</TableHead>
@@ -210,6 +224,11 @@ function RunTable({
                   >
                     #{job.jobId ?? job.id.slice(0, 8)}
                   </ScopedLink>
+                </TableCell>
+                <TableCell>
+                  <ApplicationBadge
+                    name={names.get(job.applicationId) ?? job.serviceId}
+                  />
                 </TableCell>
                 <TableCell>
                   <JobStatusBadge status={job.status} />

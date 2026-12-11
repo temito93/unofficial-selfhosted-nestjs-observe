@@ -82,3 +82,38 @@ export function parseProfilesPayload(body: unknown): ProfilesPayload {
     windows: body.windows,
   };
 }
+
+const MAX_OTLP_RESOURCE_BLOCKS = 5000;
+
+function parseOtlpEnvelope(
+  body: unknown,
+  section: 'resourceSpans' | 'resourceLogs',
+): Record<string, unknown> {
+  if (!isRecord(body)) {
+    throw new BadRequestException('Body must be a JSON object');
+  }
+  const blocks = body[section];
+  if (blocks !== undefined && blocks !== null) {
+    if (!Array.isArray(blocks)) {
+      throw new BadRequestException(`${section} must be an array`);
+    }
+    if (blocks.length > MAX_OTLP_RESOURCE_BLOCKS) {
+      throw new BadRequestException(
+        `${section} must contain at most ${MAX_OTLP_RESOURCE_BLOCKS} entries`,
+      );
+    }
+  }
+  const complexityError = jsonComplexityError(body);
+  if (complexityError) throw new BadRequestException(complexityError);
+  return body;
+}
+
+/** Validates an OTLP/HTTP JSON `ExportTraceServiceRequest` envelope. */
+export function parseOtlpTracesPayload(body: unknown): Record<string, unknown> {
+  return parseOtlpEnvelope(body, 'resourceSpans');
+}
+
+/** Validates an OTLP/HTTP JSON `ExportLogsServiceRequest` envelope. */
+export function parseOtlpLogsPayload(body: unknown): Record<string, unknown> {
+  return parseOtlpEnvelope(body, 'resourceLogs');
+}

@@ -13,6 +13,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { RequirePermission } from '../../auth/http/permission.decorator.js';
+import { BrowserRepository } from '../../browser/browser.repository.js';
 import { ScopeQueryDto } from '../common/query.dto.js';
 import { ScopeResolver } from '../common/scope.js';
 import { JobsRepository } from '../jobs/jobs.repository.js';
@@ -28,6 +29,7 @@ export class TracesController {
     private readonly requests: RequestsRepository,
     private readonly jobs: JobsRepository,
     private readonly logs: LogsRepository,
+    private readonly browser: BrowserRepository,
     private readonly scopes: ScopeResolver,
   ) {}
 
@@ -50,14 +52,20 @@ export class TracesController {
       throw new BadRequestException('Invalid trace id');
     }
     const scope = await this.scopes.resolve(query);
-    const [requests, jobs, logs] = await Promise.all([
+    const [requests, jobs, logs, browserRequests] = await Promise.all([
       this.requests.findByTraceId(scope, traceId),
       this.jobs.findByTraceId(scope, traceId),
       this.logs.findByTraceId(scope, traceId),
+      this.browser.findByTraceId(scope.projectId, traceId),
     ]);
-    if (requests.length === 0 && jobs.length === 0 && logs.length === 0) {
+    if (
+      requests.length === 0 &&
+      jobs.length === 0 &&
+      logs.length === 0 &&
+      browserRequests.length === 0
+    ) {
       throw new NotFoundException(`Trace ${traceId} not found`);
     }
-    return { traceId, requests, jobs, logs };
+    return { traceId, requests, jobs, logs, browserRequests };
   }
 }

@@ -38,6 +38,8 @@ export class JobsQueryDto extends PageQueryDto {
 export class JobStatsDto {
   queue: string;
   name: string;
+  @ApiProperty({ type: [String] })
+  applicationIds: string[];
   count: number;
   failedCount: number;
   /** Ratio 0..1. */

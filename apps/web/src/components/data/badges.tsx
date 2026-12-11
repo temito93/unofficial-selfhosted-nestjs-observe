@@ -1,5 +1,7 @@
+import { ScopedLink } from '@/components/scoped-link';
 import type { LogLevel } from '@/lib/api/generated/api';
 import { cn } from '@/lib/utils';
+import { GlobeIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 const pill =
@@ -162,6 +164,118 @@ export function TagChip({ children }: { children: ReactNode }) {
   return (
     <span className="inline-flex h-6 items-center rounded-md border bg-secondary px-2 text-xs font-medium">
       {children}
+    </span>
+  );
+}
+
+/** Resolves application IDs to unique sorted display names. */
+export function resolveApplicationNames(
+  ids: readonly string[],
+  names: ReadonlyMap<string, string>,
+): string[] {
+  return [
+    ...new Set(
+      ids
+        .map((id) => names.get(id) ?? id)
+        .filter((value) => value.trim().length > 0),
+    ),
+  ].toSorted((a, b) => a.localeCompare(b));
+}
+
+/** Monospace pill identifying the originating microservice / application. */
+export function ApplicationBadge({
+  name,
+  className,
+}: {
+  name: string;
+  className?: string;
+}) {
+  return (
+    <span
+      title={name}
+      className={cn(
+        'inline-flex h-5.5 max-w-[160px] shrink-0 items-center truncate rounded-md border border-border/80 bg-secondary/70 px-2 font-mono text-[11px] font-medium whitespace-nowrap text-foreground/85',
+        className,
+      )}
+    >
+      {name}
+    </span>
+  );
+}
+
+/** Renders up to two service badges plus a `+N` overflow badge with full tooltip. */
+export function ApplicationBadgeList({
+  ids,
+  names,
+  fallback = '–',
+}: {
+  ids: readonly string[];
+  names: ReadonlyMap<string, string>;
+  fallback?: string;
+}) {
+  const resolved = resolveApplicationNames(ids, names);
+  if (resolved.length === 0) {
+    return <span className="text-muted-foreground">{fallback}</span>;
+  }
+  const visible = resolved.slice(0, 2);
+  const overflow = resolved.length - visible.length;
+  return (
+    <span
+      className="inline-flex flex-wrap items-center gap-1"
+      title={resolved.join(', ')}
+    >
+      {visible.map((name) => (
+        <ApplicationBadge key={name} name={name} />
+      ))}
+      {overflow > 0 ? (
+        <span className="inline-flex h-5.5 shrink-0 items-center rounded-md border border-border/70 bg-secondary/40 px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
+          +{overflow}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/** Compact pill showing which frontend Browser app and route triggered a backend call. */
+export function FrontendOriginBadge({
+  appName,
+  route,
+  to,
+  className,
+}: {
+  appName: string;
+  route: string;
+  to?: string;
+  className?: string;
+}) {
+  const label = `${appName} · ${route}`;
+  const badgeClass = cn(
+    'inline-flex h-5.5 max-w-[220px] min-w-0 items-center gap-1.5 rounded-md border border-border/80 bg-secondary/55 px-2 font-mono text-[11px] font-medium text-muted-foreground',
+    to &&
+      'relative z-10 transition-colors hover:border-[#ea2845]/45 hover:text-foreground',
+    className,
+  );
+  const content = (
+    <>
+      <GlobeIcon className="size-3 shrink-0 opacity-75" aria-hidden />
+      <span className="truncate">{label}</span>
+    </>
+  );
+  if (to) {
+    return (
+      <ScopedLink
+        to={to}
+        title={`Triggered from ${appName} (${route})`}
+        className={badgeClass}
+        onClick={(event) => event.stopPropagation()}
+      >
+        {content}
+      </ScopedLink>
+    );
+  }
+  return (
+    <span title={`Triggered from ${appName} (${route})`} className={badgeClass}>
+      {content}
     </span>
   );
 }

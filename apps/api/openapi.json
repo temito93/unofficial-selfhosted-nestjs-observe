@@ -6166,6 +6166,12 @@
             "type": "string",
             "nullable": true
           },
+          "applicationIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "operationId": {
             "type": "string"
           },
@@ -6192,6 +6198,7 @@
         },
         "required": [
           "method",
+          "applicationIds",
           "operationId",
           "protocol",
           "count",
@@ -6206,6 +6213,46 @@
         "enum": [
           "ok",
           "error"
+        ]
+      },
+      "BrowserOriginDto": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "number",
+            "nullable": true
+          },
+          "browserApplicationId": {
+            "type": "string"
+          },
+          "browserApplicationName": {
+            "type": "string"
+          },
+          "route": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "spanId": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string"
+          },
+          "durationMs": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "browserApplicationId",
+          "browserApplicationName",
+          "route",
+          "name",
+          "spanId",
+          "startedAt",
+          "durationMs"
         ]
       },
       "RequestListItemDto": {
@@ -6226,6 +6273,15 @@
           "userId": {
             "type": "string",
             "nullable": true
+          },
+          "browserOrigin": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BrowserOriginDto"
+              }
+            ]
           },
           "id": {
             "type": "string",
@@ -6470,6 +6526,15 @@
             "type": "string",
             "nullable": true
           },
+          "browserOrigin": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BrowserOriginDto"
+              }
+            ]
+          },
           "serviceVersion": {
             "type": "string",
             "nullable": true
@@ -6565,6 +6630,12 @@
       "JobStatsDto": {
         "type": "object",
         "properties": {
+          "applicationIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "queue": {
             "type": "string"
           },
@@ -6592,6 +6663,7 @@
           }
         },
         "required": [
+          "applicationIds",
           "queue",
           "name",
           "count",
@@ -7154,6 +7226,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/LogItemDto"
+            }
+          },
+          "browserRequests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BrowserOriginDto"
             }
           },
           "traceId": {

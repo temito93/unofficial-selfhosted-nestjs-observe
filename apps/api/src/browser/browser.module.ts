@@ -11,5 +11,6 @@ import { BrowserRepository } from './browser.repository.js';
   imports: [RateLimitingModule],
   controllers: [BrowserIngestController, BrowserController],
   providers: [BrowserRepository, BrowserIngestService, BrowserRetentionService],
+  exports: [BrowserRepository],
 })
 export class BrowserModule {}

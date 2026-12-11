@@ -1,4 +1,9 @@
-import { MethodBadge, StatusCodeBadge } from '@/components/data/badges';
+import {
+  ApplicationBadge,
+  FrontendOriginBadge,
+  MethodBadge,
+  StatusCodeBadge,
+} from '@/components/data/badges';
 import { IdChip } from '@/components/data/copy';
 import {
   LinkRow,
@@ -22,6 +27,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { useApplicationNames } from '@/features/applications/use-application-names';
 import { paths } from '@/lib/paths';
 import { useScope } from '@/lib/scope-hooks';
 import { cn } from '@/lib/utils';
@@ -35,6 +41,7 @@ import { requestListQueryOptions, type RequestFilters } from './queries';
  */
 export function RequestTable({ filters }: { filters: RequestFilters }) {
   const scope = useScope();
+  const names = useApplicationNames();
   const query = useSuspenseInfiniteQuery(
     requestListQueryOptions(scope, filters),
   );
@@ -60,6 +67,8 @@ export function RequestTable({ filters }: { filters: RequestFilters }) {
         <TableHeader>
           <TableRow>
             <TableHead>Trace ID</TableHead>
+            <TableHead>Service</TableHead>
+            <TableHead>Frontend</TableHead>
             <TableHead>URL</TableHead>
             <TableHead>Status code</TableHead>
             <TableHead>Duration</TableHead>
@@ -77,6 +86,25 @@ export function RequestTable({ filters }: { filters: RequestFilters }) {
               >
                 <TableCell className="w-40">
                   <IdChip value={request.traceId} />
+                </TableCell>
+                <TableCell>
+                  <ApplicationBadge
+                    name={names.get(request.applicationId) ?? request.serviceId}
+                  />
+                </TableCell>
+                <TableCell>
+                  {request.browserOrigin ? (
+                    <FrontendOriginBadge
+                      appName={request.browserOrigin.browserApplicationName}
+                      route={request.browserOrigin.route}
+                      to={paths.browserApp(
+                        scope.project,
+                        request.browserOrigin.browserApplicationId,
+                      )}
+                    />
+                  ) : (
+                    <span className="text-muted-foreground">–</span>
+                  )}
                 </TableCell>
                 <TableCell className="max-w-md">
                   <ScopedLink

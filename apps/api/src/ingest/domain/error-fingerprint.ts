@@ -18,13 +18,22 @@ export function normalizeErrorMessage(message: string): string {
   );
 }
 
-/** First `at ...` frame of a V8 stack, without line/column so it survives redeploys. */
+/** First stack frame across V8/Java (`at ...`), PHP/Laravel (`#0 ...`), and Rust (`0: ...`), stripped of line numbers so it survives redeploys. */
 export function topStackFrame(stack: string | null | undefined): string | null {
   if (!stack) return null;
   for (const line of stack.split('\n')) {
     const trimmed = line.trim();
-    if (trimmed.startsWith('at '))
+    if (trimmed.startsWith('at ')) {
       return trimmed.replace(/:\d+(:\d+)?(\)?)$/, '$2');
+    }
+    if (/^#\d+\s+/.test(trimmed)) {
+      return trimmed
+        .replace(/\(\d+\)(?=:|$)/, '')
+        .replace(/:\d+(:\d+)?(\)?)$/, '$2');
+    }
+    if (/^\d+:\s+/.test(trimmed)) {
+      return trimmed.replace(/:\d+(:\d+)?(\)?)$/, '$2');
+    }
   }
   return null;
 }

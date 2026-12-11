@@ -442,6 +442,7 @@ export const telemetryHandlers = [
           operationId: list[0]!.op.operationId,
           method: list[0]!.op.method,
           protocol: 'http',
+          applicationIds: [...new Set(list.map((r) => r.appId))],
           count: list.length,
           errorCount,
           errorRate: errorCount / list.length,
@@ -493,6 +494,7 @@ export const telemetryHandlers = [
         return {
           queue: list[0]!.job.queue,
           name: list[0]!.job.name,
+          applicationIds: [...new Set(list.map((j) => j.appId))],
           count: list.length,
           failedCount,
           failureRate: failedCount / list.length,

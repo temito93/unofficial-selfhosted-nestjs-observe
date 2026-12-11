@@ -46,6 +46,42 @@ describe('topStackFrame', () => {
     );
   });
 
+  it('handles Java, PHP/Laravel and Rust stack frames without line numbers', () => {
+    expect(
+      topStackFrame(
+        [
+          'java.lang.IllegalStateException: Bad order',
+          '\tat com.citypay.OrderService.create(OrderService.java:84)',
+          '\tat com.citypay.OrderController.post(OrderController.java:21)',
+        ].join('\n'),
+      ),
+    ).toBe('at com.citypay.OrderService.create(OrderService.java)');
+
+    expect(
+      topStackFrame(
+        [
+          'RuntimeException: Invalid payload',
+          '#0 /var/www/app/Services/OrderService.php(42): App\\Services\\OrderService->create()',
+          '#1 /var/www/app/Http/Controllers/OrderController.php(18): App\\Services\\OrderService->handle()',
+        ].join('\n'),
+      ),
+    ).toBe(
+      '#0 /var/www/app/Services/OrderService.php: App\\Services\\OrderService->create()',
+    );
+
+    expect(
+      topStackFrame(
+        [
+          'panicked at src/main.rs:12:5',
+          '   0: my_app::orders::create',
+          '             at ./src/orders.rs:42:9',
+        ].join('\n'),
+      ),
+    ).toBe('0: my_app::orders::create');
+
+    expect(topStackFrame('at src/orders.rs:42:9')).toBe('at src/orders.rs');
+  });
+
   it('returns null without a stack or frames', () => {
     expect(topStackFrame(null)).toBeNull();
     expect(topStackFrame(undefined)).toBeNull();

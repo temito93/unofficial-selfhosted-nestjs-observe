@@ -1,4 +1,4 @@
-import { MethodBadge } from '@/components/data/badges';
+import { ApplicationBadgeList, MethodBadge } from '@/components/data/badges';
 import {
   FilterBar,
   InputFilter,
@@ -10,6 +10,7 @@ import { RelativeTime } from '@/components/data/relative-time';
 import { ScopeControls } from '@/components/layout/scope-controls';
 import { Page, PageHeader, PageSection } from '@/components/page';
 import { Panel, PanelBody, PanelHeader } from '@/components/panel';
+import { useApplicationNames } from '@/features/applications/use-application-names';
 import {
   DurationPanel,
   RequestsPanel,
@@ -33,6 +34,7 @@ const STATUS_OPTIONS = [
 /** One operation: its stats, its charts and the requests that hit it. */
 export function OperationPage() {
   const scope = useScope();
+  const names = useApplicationNames();
   const [search, setSearch] = useTypedSearch(operationSearch);
   // The loader 404s without an operationId.
   const operationId = search.operationId ?? '';
@@ -69,6 +71,12 @@ export function OperationPage() {
               </KeyValue>
               <KeyValue label="Method">
                 <MethodBadge method={stats?.method ?? search.method ?? null} />
+              </KeyValue>
+              <KeyValue label="Service">
+                <ApplicationBadgeList
+                  ids={stats?.applicationIds ?? []}
+                  names={names}
+                />
               </KeyValue>
               <KeyValue label="Avg. Duration">
                 {formatDuration(overview.requests.latency.avg)}

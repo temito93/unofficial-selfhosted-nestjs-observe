@@ -1,4 +1,9 @@
-import { JobStatusBadge } from '@/components/data/badges';
+import {
+  ApplicationBadge,
+  ApplicationBadgeList,
+  JobStatusBadge,
+  resolveApplicationNames,
+} from '@/components/data/badges';
 import { IdChip } from '@/components/data/copy';
 import {
   LinkRow,
@@ -40,6 +45,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useApplicationNames } from '@/features/applications/use-application-names';
 import {
   JobsDurationPanel,
   JobsPanel,
@@ -60,10 +66,12 @@ import {
 import { Suspense, useMemo, useState } from 'react';
 import { jobListQueryOptions, jobStatsQueryOptions } from './queries';
 
-type SortKey = 'name' | 'duration' | 'failureRate' | 'count' | 'lastSeenAt';
+type SortKey =
+  'name' | 'service' | 'duration' | 'failureRate' | 'count' | 'lastSeenAt';
 
 const accessors: SortAccessors<JobStatsDto, SortKey> = {
   name: (row) => `${row.name}/${row.queue}`,
+  service: (row) => row.applicationIds.join(','),
   duration: (row) => row.latency.p95,
   failureRate: (row) => row.failureRate,
   count: (row) => row.count,
@@ -83,6 +91,7 @@ type JobsTab = 'groups' | 'failed';
 
 export function JobStatsPage() {
   const scope = useScope();
+  const names = useApplicationNames();
   const { data: overview } = useSuspenseQuery(overviewQueryOptions(scope));
   const previous = usePreviousOverview(scope);
   const markers = useReleaseMarkers(scope);
@@ -91,6 +100,15 @@ export function JobStatsPage() {
   const [filters, setFilters] = useState<JobGroupFilters>({ q: '' });
   const patch = (next: Partial<JobGroupFilters>) =>
     setFilters((current) => ({ ...current, ...next }));
+
+  const accessorsWithNames = useMemo<SortAccessors<JobStatsDto, SortKey>>(
+    () => ({
+      ...accessors,
+      service: (row) =>
+        resolveApplicationNames(row.applicationIds ?? [], names).join(', '),
+    }),
+    [names],
+  );
 
   const queues = useMemo(
     () =>
@@ -113,7 +131,7 @@ export function JobStatsPage() {
         (!filters.minFailureRate || row.failureRate >= minRate),
     );
   }, [data, filters]);
-  const { sorted, sort, toggle } = useSortedRows(filtered, accessors, {
+  const { sorted, sort, toggle } = useSortedRows(filtered, accessorsWithNames, {
     key: 'count',
     direction: 'desc',
   });
@@ -220,6 +238,13 @@ export function JobStatsPage() {
                       Name
                     </SortableHead>
                     <SortableHead
+                      sortKey="service"
+                      sort={sort}
+                      onToggle={toggle}
+                    >
+                      Service
+                    </SortableHead>
+                    <SortableHead
                       sortKey="duration"
                       sort={sort}
                       onToggle={toggle}
@@ -267,6 +292,12 @@ export function JobStatsPage() {
                         </ScopedLink>
                       </TableCell>
                       <TableCell>
+                        <ApplicationBadgeList
+                          ids={row.applicationIds ?? []}
+                          names={names}
+                        />
+                      </TableCell>
+                      <TableCell>
                         <DurationPill
                           avg={row.latency.avg}
                           p95={row.latency.p95}
@@ -282,7 +313,7 @@ export function JobStatsPage() {
                     </LinkRow>
                   ))}
                   {sorted.length === 0 ? (
-                    <MessageRow colSpan={5}>
+                    <MessageRow colSpan={6}>
                       No job matches these filters.
                     </MessageRow>
                   ) : null}
@@ -312,6 +343,7 @@ export function JobStatsPage() {
 
 function FailedRunsTable() {
   const scope = useScope();
+  const names = useApplicationNames();
   const query = useSuspenseInfiniteQuery(
     jobListQueryOptions(scope, { status: 'failed' }),
   );
@@ -336,6 +368,7 @@ function FailedRunsTable() {
         <TableHeader>
           <TableRow>
             <TableHead>Job</TableHead>
+            <TableHead>Service</TableHead>
             <TableHead>Trace ID</TableHead>
             <TableHead>Status</TableHead>
             <TableHead>Duration</TableHead>
@@ -361,6 +394,11 @@ function FailedRunsTable() {
                       {job.queue} · #{job.jobId ?? job.id.slice(0, 8)}
                     </span>
                   </ScopedLink>
+                </TableCell>
+                <TableCell>
+                  <ApplicationBadge
+                    name={names.get(job.applicationId) ?? job.serviceId}
+                  />
                 </TableCell>
                 <TableCell className="w-40">
                   <IdChip value={job.traceId} />

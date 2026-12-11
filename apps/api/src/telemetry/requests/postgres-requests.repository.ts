@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { Selectable, SelectQueryBuilder } from 'kysely';
+import { sql, type Selectable, type SelectQueryBuilder } from 'kysely';
+import { findBrowserOriginsByTraceIds } from '../../browser/browser-trace-lookup.js';
 import {
   KYSELY,
   type Database,
@@ -102,6 +103,9 @@ export class PostgresRequestsRepository extends RequestsRepository {
         .where(inScope)
         .select((eb) => [
           ...keys,
+          sql<string[]>`array_agg(distinct application_id)`.as(
+            'application_ids',
+          ),
           sumOf('count').as('count'),
           sumOf('errors').as('error_count'),
           sumOf('sum_ms').as('sum_ms'),
@@ -131,6 +135,7 @@ export class PostgresRequestsRepository extends RequestsRepository {
       operationId: row.operation_id,
       protocol: row.protocol,
       method: row.method || null,
+      applicationIds: row.application_ids ?? [],
       count: row.count,
       errorCount: row.error_count,
       errorRate: ratio(row.error_count, row.count),
@@ -157,12 +162,25 @@ export class PostgresRequestsRepository extends RequestsRepository {
       .orderBy('id', 'desc')
       .limit(page.limit + 1)
       .execute();
-    return toPage(
+    const paged = toPage(
       rows,
       page.limit,
       (row) => ({ t: row.called_at, id: row.id }),
       toListItem,
     );
+    const origins = await findBrowserOriginsByTraceIds(
+      this.db,
+      filter.scope.projectId,
+      paged.items.map((item) => item.traceId),
+    );
+    return {
+      ...paged,
+      items: paged.items.map((item) =>
+        Object.assign(item, {
+          browserOrigin: origins.get(item.traceId)?.[0] ?? null,
+        }),
+      ),
+    };
   }
 
   async findById(
@@ -179,7 +197,25 @@ export class PostgresRequestsRepository extends RequestsRepository {
         .where('called_at', '<', window.to);
     }
     const row = await query.limit(1).executeTakeFirst();
-    return row ? toDetail(row) : null;
+    if (!row) return null;
+    const detail = toDetail(row);
+    const origins = await findBrowserOriginsByTraceIds(
+      this.db,
+      scope.projectId,
+      [row.trace_id],
+    );
+    const candidates = origins.get(row.trace_id) ?? [];
+    const parentSpanId =
+      typeof detail.tags['trace.parent_span_id'] === 'string'
+        ? detail.tags['trace.parent_span_id']
+        : null;
+    const matched =
+      (parentSpanId
+        ? candidates.find((origin) => origin.spanId === parentSpanId)
+        : undefined) ??
+      candidates[0] ??
+      null;
+    return Object.assign(detail, { browserOrigin: matched });
   }
 
   async findByTraceId(
