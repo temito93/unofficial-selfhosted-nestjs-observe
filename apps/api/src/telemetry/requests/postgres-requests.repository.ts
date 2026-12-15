@@ -1,6 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { sql, type Selectable, type SelectQueryBuilder } from 'kysely';
-import { findBrowserOriginsByTraceIds } from '../../browser/browser-trace-lookup.js';
+import {
+  findBrowserOriginsByTraceIds,
+  matchBrowserOrigin,
+} from '../../browser/browser-trace-lookup.js';
 import {
   KYSELY,
   type Database,
@@ -148,9 +151,11 @@ export class PostgresRequestsRepository extends RequestsRepository {
     filter: RequestFilter,
     page: { limit: number; cursor: KeysetCursor | null },
   ): Promise<Page<RequestListItemDto>> {
-    let query = this.filtered(this.db.selectFrom('requests'), filter).select(
-      LIST_COLUMNS,
-    );
+    let query = this.filtered(this.db.selectFrom('requests'), filter)
+      .select(LIST_COLUMNS)
+      .select(
+        sql<string | null>`tags->>'trace.parent_span_id'`.as('parent_span_id'),
+      );
     const { cursor } = page;
     if (cursor) {
       query = query.where((eb) =>
@@ -168,6 +173,10 @@ export class PostgresRequestsRepository extends RequestsRepository {
       (row) => ({ t: row.called_at, id: row.id }),
       toListItem,
     );
+    const parentSpanById = new Map<string, string | null>();
+    for (const row of rows.slice(0, page.limit)) {
+      parentSpanById.set(row.id, row.parent_span_id);
+    }
     const origins = await findBrowserOriginsByTraceIds(
       this.db,
       filter.scope.projectId,
@@ -177,7 +186,11 @@ export class PostgresRequestsRepository extends RequestsRepository {
       ...paged,
       items: paged.items.map((item) =>
         Object.assign(item, {
-          browserOrigin: origins.get(item.traceId)?.[0] ?? null,
+          browserOrigin: matchBrowserOrigin(
+            origins.get(item.traceId),
+            parentSpanById.get(item.id),
+            Date.parse(item.calledAt),
+          ),
         }),
       ),
     };
@@ -204,17 +217,15 @@ export class PostgresRequestsRepository extends RequestsRepository {
       scope.projectId,
       [row.trace_id],
     );
-    const candidates = origins.get(row.trace_id) ?? [];
     const parentSpanId =
       typeof detail.tags['trace.parent_span_id'] === 'string'
         ? detail.tags['trace.parent_span_id']
         : null;
-    const matched =
-      (parentSpanId
-        ? candidates.find((origin) => origin.spanId === parentSpanId)
-        : undefined) ??
-      candidates[0] ??
-      null;
+    const matched = matchBrowserOrigin(
+      origins.get(row.trace_id),
+      parentSpanId,
+      row.called_at.getTime(),
+    );
     return Object.assign(detail, { browserOrigin: matched });
   }
 

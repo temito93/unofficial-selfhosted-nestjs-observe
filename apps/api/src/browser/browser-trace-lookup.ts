@@ -75,3 +75,34 @@ export async function findBrowserOriginsByTraceIds(
   }
   return byTraceId;
 }
+
+/**
+ * Selects the originating browser fetch span for a request from candidates sharing a trace ID:
+ * matches exact `parentSpanId` first, then closest `startedAt` timestamp, then first candidate.
+ */
+export function matchBrowserOrigin(
+  candidates: readonly BrowserOriginDto[] | undefined,
+  parentSpanId: string | null | undefined,
+  calledAtMs?: number,
+): BrowserOriginDto | null {
+  if (!candidates || candidates.length === 0) return null;
+  if (parentSpanId) {
+    const exact = candidates.find((origin) => origin.spanId === parentSpanId);
+    if (exact) return exact;
+  }
+  if (calledAtMs !== undefined && Number.isFinite(calledAtMs)) {
+    let best: BrowserOriginDto | null = null;
+    let bestDelta = Infinity;
+    for (const origin of candidates) {
+      const startedMs = Date.parse(origin.startedAt);
+      if (!Number.isFinite(startedMs)) continue;
+      const delta = Math.abs(calledAtMs - startedMs);
+      if (delta < bestDelta) {
+        bestDelta = delta;
+        best = origin;
+      }
+    }
+    if (best) return best;
+  }
+  return candidates[0];
+}
