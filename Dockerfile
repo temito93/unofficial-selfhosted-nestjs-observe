@@ -7,10 +7,10 @@
 ARG NODE_VERSION=26.13.0
 ARG PNPM_VERSION=12.17.0
 
-FROM ghcr.io/pnpm/pnpm:${PNPM_VERSION}-alpine AS pnpm-source
+FROM --platform=$BUILDPLATFORM ghcr.io/pnpm/pnpm:${PNPM_VERSION}-alpine AS pnpm-source
 
 # ---- base: Node + pnpm + RDS CA bundle --------------------------------------------------
-FROM node:${NODE_VERSION}-alpine AS base
+FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-alpine AS base
 ENV PNPM_HOME=/pnpm \
     PATH=/pnpm:$PATH
 COPY --from=pnpm-source /opt/pnpm /opt/pnpm
@@ -41,12 +41,6 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
  && cp -r apps/api/dist /deploy/dist \
  && cp -r apps/web/dist /deploy/public
 
-# ---- migrator: one-shot Kysely migration job -------------------------------------------
-FROM builder AS migrator
-WORKDIR /repo/apps/api
-USER node
-CMD ["node", "dist/database/migrate.js"]
-
 # ---- runner: runtime image -------------------------------------------------------------
 FROM node:${NODE_VERSION}-alpine AS runner
 ENV NODE_ENV=production \
@@ -67,3 +61,7 @@ HEALTHCHECK --interval=10s --timeout=5s --start-period=15s --retries=3 \
 # (sourceContext.sourceMaps) from dist/**/*.js.map, which inline the TypeScript
 # source, so src/ is not copied into the image.
 CMD ["node", "dist/main.js"]
+
+# ---- migrator: one-shot Kysely migration job -------------------------------------------
+FROM runner AS migrator
+CMD ["node", "dist/database/migrate.js"]
